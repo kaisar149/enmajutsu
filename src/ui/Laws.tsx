@@ -7,7 +7,7 @@ const check = (text: string) => { try { return { law: parseLaw(text), error: '' 
 export function Laws() {
   const { profile, entries, setProfile, put } = useLaws();
   const [at, setAt] = useState(0);
-  const entry = entries[at]!;
+  const entry = entries[at] ?? entries[0] ?? { text: '', on: false };
   const { error } = check(entry.text);
   const clash = conflicts(entries.flatMap((e) => (e.on ? check(e.text).law ?? [] : [])));
   return (

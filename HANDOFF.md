@@ -1,6 +1,10 @@
 # enMajutsu handoff
 
-**Latest: stage 6 (laws), core only.** `src/engine/laws/law.ts`, applied at release. Laws and profile live in localStorage.
+**Latest: stage 6b.** Project version 2 stores laws and profile (migration from 1). `SCOPE: domain x` and `interaction x y` match domains of the releasing rune and everything feeding it.
+
+---
+
+**Stage 6 (laws), core only.** `src/engine/laws/law.ts`, applied at release. Laws and profile live in localStorage.
 Missing: project-file storage and migration, OR/NOT, properties beyond intensity/stability, events and delays, per-domain targeting, e2e for the law done-when.
 
 ---

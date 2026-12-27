@@ -16,3 +16,12 @@ describe('laws', () => {
   });
   it('reports conflicting assignments', () => expect(conflicts([law('a', 'THEN: stability = 1'), law('b', 'THEN: stability = 0')])).toHaveLength(1));
 });
+
+describe('domain targeting', () => {
+  const l = law('t', 'SCOPE: domain temporal\nTHEN: intensity = 3');
+  it('applies only where the domain feeds in', () => {
+    expect(applyLaws([l], v, {}, ['elemental']).v.intensity).toBe(1000);
+    expect(applyLaws([l], v, {}, ['elemental', 'temporal']).v.intensity).toBe(3000);
+  });
+  it('needs the right number of names', () => expect(() => law('u', 'SCOPE: interaction temporal\nTHEN: intensity = 1')).toThrow('Line 2'));
+});

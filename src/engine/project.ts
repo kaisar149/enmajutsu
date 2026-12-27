@@ -2,12 +2,13 @@
 import { definitionPackage, ref } from '../model/definitionSchema';
 import { bool, fail, id, isRecord, isStorage, list, num, object, oneOf, text, version, SchemaError, type Check } from '../model/schema';
 import type { DefinitionPackage, MagicCircle, Ref } from '../model/types';
+import { parseLaw } from './laws/law';
 import { BOUNDS } from './geometry';
 import { connectionProblem } from './graph';
 import type { Catalog } from './registry';
 
 export const PROJECT_FORMAT = 'enmajutsu-project';
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
 
 export interface Project {
   format: typeof PROJECT_FORMAT;
@@ -19,16 +20,20 @@ export interface Project {
   /** Custom definitions, carried with the project. Built-ins are only referenced. */
   definitions: DefinitionPackage;
   circles: MagicCircle[];
-  // World profile, laws, experiments and discoveries gain schemas with their stages.
-  world: Record<string, never>;
-  laws: never[];
+  /** No profile means the file predates laws. */
+  world: { profile?: string };
+  laws: { text: string; on: boolean }[];
+  // Experiments and discoveries gain schemas with their stages.
   experiments: never[];
   discoveries: never[];
 }
 
 /** `from` n turns a version n file into version n + 1. Add one whenever the format changes. */
 export type Migration = (data: Record<string, unknown>) => Record<string, unknown>;
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // Version 2 stores the world profile and laws. Version 1 had neither.
+  1: (d) => ({ ...d, world: {}, laws: [] }),
+};
 
 export function migrate(data: unknown, migrations = MIGRATIONS, target = PROJECT_VERSION): Record<string, unknown> {
   if (!isRecord(data) || data.format !== PROJECT_FORMAT) return fail('', 'not an enMajutsu project');
@@ -82,7 +87,7 @@ const project = object({
   uses: object({ domains: list(ref), properties: list(ref), operations: list(ref), runes: list(ref) }),
   definitions: definitionPackage,
   circles: list(circle),
-  world: object({}), laws: none, experiments: none, discoveries: none,
+  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), experiments: none, discoveries: none,
 });
 
 const unique = (items: readonly { id: string }[], where: string) => {
@@ -125,17 +130,20 @@ function usedBy(circles: readonly MagicCircle[], catalog: Catalog): Project['use
   return { domains: sorted(found.domains), properties: sorted(found.properties), operations: sorted(found.operations), runes: sorted(found.runes) };
 }
 
-export function createProject(circles: MagicCircle[], catalog: Catalog, meta: { id: string; name: string }): Project {
+export function createProject(circles: MagicCircle[], catalog: Catalog, meta: { id: string; name: string }, rules: Pick<Project, 'world' | 'laws'> = { world: {}, laws: [] }): Project {
   return {
     format: PROJECT_FORMAT, version: PROJECT_VERSION, id: meta.id, name: meta.name,
     uses: usedBy(circles, catalog), definitions: catalog.customDefinitions(),
-    circles, world: {}, laws: [], experiments: [], discoveries: [],
+    circles, ...rules, experiments: [], discoveries: [],
   };
 }
 
 export const serialiseProject = (p: Project): string => `${JSON.stringify(p, null, 2)}\n`;
 
 export type LoadResult = { ok: true; project: Project } | { ok: false; reason: string };
+
+// A half-written law may be saved switched off; an enabled one must parse.
+const parseLawSafely = (l: { text: string; on: boolean }) => { if (l.on) parseLaw(l.text); };
 
 /**
  * Reads a project file and registers its definitions in `catalog`. Pass a scratch catalog to
@@ -150,6 +158,7 @@ export function loadProject(source: string, catalog: Catalog): LoadResult {
     for (const kind of ['domains', 'properties', 'operations', 'runes'] as const) {
       for (const u of p.uses[kind]) if (!catalog[kind].get(u.id, u.version)) fail('uses', `needs ${kind} ${u.id}@${u.version}, which is not available`);
     }
+    p.laws.forEach(parseLawSafely);
     p.circles.forEach((c) => checkCircle(c, catalog));
     return { ok: true, project: p };
   } catch (e) {

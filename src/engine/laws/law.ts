@@ -3,7 +3,7 @@ export const PROPS = ['intensity', 'stability', 'quantity'] as const;
 type Prop = (typeof PROPS)[number];
 type Expr = number | Prop | { op: string; a: Expr; b: Expr };
 type Cond = { element: string } | { left: Expr; op: string; right: Expr };
-export interface Law { name: string; scope: number; priority: number; when: Cond[]; then: { prop: Prop; op: string; value: Expr }[]; cost: Expr; limit: { prop: Prop; op: string; value: Expr }[] }
+export interface Law { name: string; scope: number; domains: string[]; priority: number; when: Cond[]; then: { prop: Prop; op: string; value: Expr }[]; cost: Expr; limit: { prop: Prop; op: string; value: Expr }[] }
 export type Values = Record<Prop, number>;
 const SCOPES = ['world', 'domain', 'interaction'];
 const isProp = (s: string): s is Prop => (PROPS as readonly string[]).includes(s);
@@ -29,7 +29,7 @@ function expr(text: string, fail: () => never): Expr {
 }
 
 export function parseLaw(source: string): Law {
-  const law: Law = { name: '', scope: 0, priority: 0, when: [], then: [], cost: 0, limit: [] };
+  const law: Law = { name: '', scope: 0, domains: [], priority: 0, when: [], then: [], cost: 0, limit: [] };
   let section = '';
   source.split('\n').forEach((raw, n) => {
     const fail = (why = 'cannot read this'): never => { throw new Error(`Line ${n + 1}: ${why} ("${raw.trim()}")`); };
@@ -38,7 +38,11 @@ export function parseLaw(source: string): Law {
     const line = (head ? head[2]! : raw).trim();
     if (!line) return;
     if (section === 'LAW') law.name = line;
-    else if (section === 'SCOPE') { law.scope = SCOPES.indexOf(line); if (law.scope < 0) fail('scope is world, domain or interaction'); }
+    else if (section === 'SCOPE') {
+      const [kind = '', ...domains] = line.split(/\s+/);
+      law.scope = SCOPES.indexOf(kind); law.domains = domains;
+      if (law.scope < 0 || (law.scope < 2 ? domains.length !== law.scope : domains.length < 2)) fail('use world, domain <name> or interaction <name> <name>');
+    }
     else if (section === 'PRIORITY') { law.priority = Number(line); if (!Number.isInteger(law.priority)) fail('priority is a whole number'); }
     else if (section === 'WHEN') for (const part of line.split(/\bAND\b/).map((p) => p.trim()).filter(Boolean)) {
       const el = /^element\s*=\s*([a-z_]+)$/.exec(part);
@@ -81,9 +85,10 @@ const run = (e: Expr, v: Values): number => {
 const test = (a: number, op: string, b: number) => (op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : op === '>=' ? a >= b : a === b);
 const clamp = (p: Prop, x: number) => Math.max(0, Math.min(p === 'stability' ? 1000 : 1e12, x));
 
-export function applyLaws(laws: Law[], input: Values, composition: Record<string, number>) {
+export function applyLaws(laws: Law[], input: Values, composition: Record<string, number>, present: readonly string[] = []) {
   const v = { ...input }, applied: string[] = [];
   for (const law of orderLaws(laws)) {
+    if (!law.domains.every((d) => present.includes(d))) continue;
     if (!law.when.every((c) => ('element' in c ? (composition[c.element] ?? 0) > 0 : test(run(c.left, v), c.op, run(c.right, v))))) continue;
     for (const e of law.then) {
       const x = run(e.value, v);

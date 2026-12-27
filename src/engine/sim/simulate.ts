@@ -223,7 +223,7 @@ export function step(plan: Plan, previous: SimState): TickResult {
     const s = state.nodes[node.id]!;
     if (node.behaviour?.kind !== 'release' || !s.held.quantity) continue;
     const { composition, causes } = s.held;
-    const result = applyLaws(plan.laws ?? [], s.held, composition);
+    const result = applyLaws(plan.laws ?? [], s.held, composition, node.domains);
     const { intensity, quantity } = result.v;
     state.ledger.cost += s.held.quantity - quantity;
     if (result.failed) {

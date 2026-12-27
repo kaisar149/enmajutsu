@@ -14,6 +14,8 @@ export interface PlanNode {
   /** The behaviour's property, in thousandths. */
   value: number;
   element: string;
+  /** Domains of this rune and of everything that feeds it. */
+  domains: string[];
 }
 export interface PlanLink {
   id: string;
@@ -44,6 +46,7 @@ export function compile(circle: MagicCircle, catalog: Catalog): Plan {
       operationId: op?.id ?? '',
       behaviour: b,
       value: property === undefined ? 0 : Math.round((r.configuration[property] as number) * UNIT),
+      domains: [...new Set(def.operations.map((o) => catalog.operations.get(o.id, o.version)!.domain))],
       element: def.ports.find((p) => p.type === 'energy' && p.direction === 'output')?.acceptedElements?.[0] ?? 'raw',
     };
   }).sort((a, b) => byCode(a.id, b.id));
@@ -59,5 +62,14 @@ export function compile(circle: MagicCircle, catalog: Catalog): Plan {
       ticks: 1 + Math.max(0, Math.min(LIMITS.delayTicks, Math.round(delay * TICKS_PER_SECOND))),
     });
   }
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const l of links) {
+      const from = byId.get(l.from)!, to = byId.get(l.to)!;
+      for (const d of from.domains) if (!to.domains.includes(d)) { to.domains.push(d); changed = true; }
+    }
+  }
+  nodes.forEach((n) => n.domains.sort(byCode));
   return { nodes, links: links.sort((a, b) => byCode(a.id, b.id)) };
 }
