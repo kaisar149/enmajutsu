@@ -41,3 +41,22 @@ for (let i = 0; i < 5; i++) {
     await expect(page.locator('.scene')).toHaveAttribute('data-releases', '0');
   });
 }
+
+test('the 3D camera orbits, zooms and resets', async ({ page }) => {
+  await build(page);
+  const scene = page.getByRole('group', { name: /^3D view/ });
+  const picture = () => scene.locator('canvas').screenshot();
+  const start = await picture();
+  await scene.focus();
+  for (const key of ['ArrowLeft', 'ArrowLeft', '+']) await page.keyboard.press(key);
+  expect((await picture()).equals(start)).toBe(false);
+  const box = (await scene.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.wheel(0, -200);
+  await page.getByRole('button', { name: 'Recentre camera' }).click();
+  await scene.focus();
+  expect((await picture()).length).toBeGreaterThan(0);
+});

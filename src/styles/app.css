@@ -112,3 +112,6 @@
 .dock-head .tick { min-width: 52px; }
 .event { display: grid; grid-template-columns: 72px 150px 1fr; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .link[data-flow] .stroke { stroke-dashoffset: 0; } }
+.scene canvas { cursor: grab; }
+.scene:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+.fit-3d { position: absolute; right: 8px; top: 8px; background: var(--surface-raised); }
