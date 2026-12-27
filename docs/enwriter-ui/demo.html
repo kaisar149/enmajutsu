@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI kit demo</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="menubar"><span>&nbsp;File&nbsp;&nbsp;&nbsp;Edit&nbsp;&nbsp;&nbsp;View</span>
+    <button class="btn" id="theme" style="padding:1px 10px">Light or dark</button></header>
+  <div class="toolbar"><h1>Projects</h1><button class="tool-btn">New</button><input type="search" placeholder="Search…" aria-label="Search" style="height:26px"><span class="spacer"></span><span style="color:var(--muted)">3 items</span></div>
+  <div class="workspace">
+    <aside class="panel">
+      <p class="label">Items</p>
+      <button class="list-item" aria-current="true"><b>First item</b><span>Selected row</span></button>
+      <button class="list-item"><b>Second item</b><span>Hover to see the fill</span></button>
+      <button class="add-slot">+ Add item</button>
+    </aside>
+    <div class="gutter"></div>
+    <main class="center">
+      <div class="prose"><h2>Content sits here</h2><p>Serif type, generous leading and a narrow measure.</p></div>
+      <div class="tabs-line" role="tablist"><button role="tab" aria-selected="true">Overview</button><button role="tab" aria-selected="false">Notes</button></div>
+      <div class="cards" style="margin-top:16px">
+        <article class="card" style="--c:#8fb8e6">A card outlined in the item's colour.</article>
+        <article class="card" style="--c:#a9c8a0">Another card.</article>
+        <button class="add-slot" style="min-height:132px">+</button>
+      </div>
+    </main>
+    <div class="gutter"></div>
+    <aside class="panel">
+      <p class="label">Details</p>
+      <input value="First item" aria-label="Title">
+      <div class="chips"><span class="chip">Draft<button aria-label="Remove Draft">×</button></span></div>
+      <div class="segmented"><button aria-pressed="true">List</button><button aria-pressed="false">Grid</button></div>
+      <div class="menu-list"><button class="menu-item"><span>Rename</span><span class="keys">F2</span></button><button class="menu-item"><span>Duplicate</span><span class="keys">Ctrl+D</span></button></div>
+      <div><button class="btn primary">Save</button> <button class="btn">Cancel</button> <button class="btn danger">Delete</button></div>
+    </aside>
+  </div>
+  <nav class="tabbar"><button class="tab">Home</button><button class="tab" aria-current="true">Projects</button><button class="tab">History</button></nav>
+</div>
+<script>document.getElementById('theme').addEventListener('click', () => ui.apply({ theme: ui.current().theme === 'dark' ? 'light' : 'dark' }));</script>
+</body>
+</html>

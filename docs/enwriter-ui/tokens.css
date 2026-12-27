@@ -1,0 +1,126 @@
+/* Design tokens, taken from enWriter 0.8.5 */
+:root {
+  --bg: #222222;
+  --gutter: #1a1a1a;
+  --bar: #1d1d1d;
+  --ribbon: #292929;
+  --page: var(--page-dark);
+  --line: #333333;
+  --field: #1b1b1b;
+  --hover: #303030;
+  --pressed: #3b3b3b;
+  --ink: #dcdcdc;
+  --muted: #a6a6a6;
+  --accent: #e8caa4;
+  --accent-text: #e8caa4;   /* accent as text; boot.js recomputes it per theme for 4.5:1 on --bg */
+  --accent-ink: #1f1a14;
+  --accent-edge: var(--accent);   /* accent as a ring, caret, drop mark or border: light theme darkens it to stay visible */
+  --danger: #bf5347;
+  --side: 300px;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  /* Surfaces: raised (menus, dialogs, font picker), cards, rows, toast */
+  --surface-raised: #2a2a2a;
+  --surface-card: #272727;
+  --surface-card-inset: #262626;   /* detected rows, link rows, colour-mix base */
+  --surface-card-selected: #333333;
+  --surface-row-hover: #2c2c2c;
+  --surface-row-current: #2d2b28;
+  --surface-sunken: #1f1f1f;
+  --surface-toast: #2e2e2e;
+  /* Borders */
+  --border: #3a3a3a;
+  --border-control: #757575;
+  --border-soft: #333333;
+  --border-strong: #444444;
+  --border-menu: #3d3d3d;
+  --border-dotted: #5a5a5a;
+  /* Scrollbars and small hover fills */
+  --scroll-thumb: #3a3a3a;
+  --scroll-thumb-hover: #4a4a4a;
+  /* Text tones */
+  --ink-soft: #c4c4c4;
+  --ink-heading: #c9c9c9;
+  /* Shadows, overlay, selection, swatch rings */
+  --shadow: rgba(0, 0, 0, .5);
+  --shadow-menu: rgba(0, 0, 0, .45);
+  --shadow-dialog: rgba(0, 0, 0, .55);
+  --overlay: rgba(0, 0, 0, .5);
+  --selection: color-mix(in srgb, var(--accent) 30%, transparent);
+  --swatch-ring: rgba(255, 255, 255, .12);
+  --swatch-inset: rgba(0, 0, 0, .35);
+  /* Danger */
+  --danger-ink: #e58b80;
+  --danger-line: #5a3834;
+  --danger-bg: #3a2522;
+  --on-danger: #ffffff;
+  /* Scene status dots */
+  --status-idea: #8aa4c8;
+  --status-draft: #d9b36a;
+  --status-revised: #a493e0;
+  --status-done: #6fbf8f;
+  --page-dark: #242424;
+  --page-light: #fbf9f5;
+  --hue-mix: 100%;
+  --aside-opacity: .8;            /* small captions under a label */
+  --dim: .22;                     /* timeline cards that do not match the filter */
+  color-scheme: dark;
+}
+
+/* ======================= v0.5: theme switching ======================= */
+/* html[data-theme] is set by boot.js. color-scheme follows it so scrollbars, native controls and
+   <dialog> match. The light palette keeps the warm, paper-like feel and the same layering as dark:
+   page lightest, panels a step down, gutter and menu bar darker, raised surfaces white. */
+html[data-theme="light"] {
+  --bg: #f1eee8;
+  --gutter: #e5e1d8;
+  --bar: #ebe7df;
+  --ribbon: #f6f3ee;
+  --page: var(--page-light);
+  --line: #d9d4ca;
+  --field: #ffffff;
+  --hover: #e7e2d8;
+  --pressed: #ddd7ca;
+  --ink: #26241f;
+  --muted: #605b51;               /* 4.5:1 or better on every surface it sits on, hover and pressed included */
+  --accent-edge: var(--accent-text);
+  --danger: #b5473b;
+  --surface-raised: #ffffff;
+  --surface-card: #f3efe8;
+  --surface-card-inset: #f6f3ed;
+  --surface-card-selected: #e9e4da;
+  --surface-row-hover: #ece8df;
+  --surface-row-current: #f0e8d8;
+  --surface-sunken: #f4f1ea;
+  --surface-toast: #ffffff;
+  --border: #cdc7bb;
+  --border-control: #878175;
+  --border-soft: #ddd8ce;
+  --border-strong: #bfb8aa;
+  --border-menu: #d3cdc1;
+  --border-dotted: #a9a396;
+  --scroll-thumb: #cdc7ba;
+  --scroll-thumb-hover: #b9b2a3;
+  --ink-soft: #46433b;
+  --ink-heading: #3b3830;
+  --shadow: rgba(60, 50, 30, .2);
+  --shadow-menu: rgba(60, 50, 30, .18);
+  --shadow-dialog: rgba(60, 50, 30, .26);
+  --overlay: rgba(40, 34, 22, .35);
+  --selection: color-mix(in srgb, var(--accent) 40%, transparent);
+  --swatch-ring: rgba(0, 0, 0, .18);
+  --swatch-inset: rgba(0, 0, 0, .22);
+  --danger-ink: #a03228;
+  --danger-line: #e0b9b3;
+  --danger-bg: #f8e3df;
+  --status-idea: #4d6fa3;
+  --status-draft: #9c7616;
+  --status-revised: #6f59bb;
+  --status-done: #2f8556;
+  /* 55% of the chosen colour, the rest ink: keeps the pale default plotline colour and every
+     generated plotline, tag and book colour at 3:1 or better against cards and the page. */
+  --hue-mix: 55%;
+  --aside-opacity: 1;             /* muted at 80% falls under 4.5:1 on the light panels */
+  --dim: .3;
+  color-scheme: light;
+}
