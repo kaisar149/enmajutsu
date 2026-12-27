@@ -141,6 +141,14 @@ export class Catalog {
     const scratch = new RuneRegistry();
     for (const r of fresh.runes) {
       r.operations.forEach((o) => needOperation(o, `rune ${r.id}`));
+      for (const o of r.operations) {
+        const behaviour = (fresh.operations.find((x) => x.id === o.id && x.version === o.version) ?? this.operations.get(o.id, o.version))!.behaviour;
+        for (const [field, name] of Object.entries(behaviour ?? {})) {
+          if (field === 'kind' || typeof name !== 'string') continue;
+          const use = r.properties.find((p) => p.id === name);
+          if (!use || this.property(use, fresh, `rune ${r.id}`).type !== 'number') fail(`rune ${r.id}`, `${o.id} needs a number property called ${name}`);
+        }
+      }
       scratch.register(this.resolve(r, fresh));
     }
   }

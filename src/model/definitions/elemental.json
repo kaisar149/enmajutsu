@@ -70,7 +70,11 @@
       ],
       "modifiedProperties": [],
       "executionMode": "continuous",
-      "operationType": "transformation"
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "emit",
+        "rate": "output-rate"
+      }
     }
   ],
   "runes": [

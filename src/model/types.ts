@@ -48,9 +48,22 @@ export interface OperationDefinition {
   modifiedProperties: Ref[];
   executionMode: 'continuous' | 'event' | 'hybrid';
   operationType: 'property' | 'transformation' | 'relationship' | 'rule';
+  behaviour?: Behaviour;
   resourceCost?: { energy: number };
   stabilityCost?: number;
 }
+
+/**
+ * What an operation does in the simulation: one of a closed set of general primitives. The engine
+ * dispatches on these, never on rune or domain ids. Property fields name properties of the rune.
+ */
+export type Behaviour =
+  | { kind: 'emit'; rate: string }
+  /** Costs are in thousandths per unit of gain above 1. */
+  | { kind: 'amplify'; gain: string; costPerGain: number; stabilityPerGain: number }
+  | { kind: 'store'; capacity: string }
+  | { kind: 'threshold'; level: string }
+  | { kind: 'release' };
 
 export interface InteractionDefinition { id: string; withDomain: string; description: string }
 

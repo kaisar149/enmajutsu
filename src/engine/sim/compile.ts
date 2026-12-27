@@ -1,0 +1,62 @@
+/** Turns a circle into the fixed plan the simulation runs. Ordering never depends on edit history. */
+import type { Behaviour, MagicCircle } from '../../model/types';
+import type { Catalog } from '../registry';
+import { byCode } from './packet';
+
+export const TICKS_PER_SECOND = 60;
+export const UNIT = 1000;
+
+export interface PlanNode {
+  id: string;
+  operationId: string;
+  behaviour: Behaviour | undefined;
+  /** The behaviour's property, in thousandths. */
+  value: number;
+  element: string;
+}
+export interface PlanLink {
+  id: string;
+  from: string;
+  to: string;
+  type: 'energy' | 'signal';
+  /** Thousandths of E per second; undefined is unlimited. */
+  flow: number | undefined;
+  /** Ticks in transit. At least one, so no loop can run within a single tick. */
+  ticks: number;
+}
+export interface Plan { nodes: PlanNode[]; links: PlanLink[] }
+
+export const LIMITS = { nodes: 500, links: 2000, inFlight: 20000, eventsPerTick: 1000, delayTicks: 3600, intensity: 1e12 } as const;
+
+export function compile(circle: MagicCircle, catalog: Catalog): Plan {
+  if (circle.runes.length > LIMITS.nodes || circle.connections.length > LIMITS.links) {
+    throw new Error(`A circuit may have at most ${LIMITS.nodes} runes and ${LIMITS.links} connections.`);
+  }
+  const nodes = circle.runes.filter((r) => r.enabled).map((r): PlanNode => {
+    const def = catalog.runes.get(r.definitionId, r.definitionVersion);
+    if (!def) throw new Error(`Unknown rune ${r.definitionId}@${r.definitionVersion}`);
+    const op = def.operations.map((o) => catalog.operations.get(o.id, o.version)!).find((o) => o.behaviour);
+    const b = op?.behaviour;
+    const property = b?.kind === 'emit' ? b.rate : b?.kind === 'amplify' ? b.gain : b?.kind === 'store' ? b.capacity : b?.kind === 'threshold' ? b.level : undefined;
+    return {
+      id: r.id,
+      operationId: op?.id ?? '',
+      behaviour: b,
+      value: property === undefined ? 0 : Math.round((r.configuration[property] as number) * UNIT),
+      element: def.ports.find((p) => p.type === 'energy' && p.direction === 'output')?.acceptedElements?.[0] ?? 'raw',
+    };
+  }).sort((a, b) => byCode(a.id, b.id));
+
+  const present = new Set(nodes.map((n) => n.id));
+  const links: PlanLink[] = [];
+  for (const c of circle.connections) {
+    if (!c.enabled || c.type === 'structural' || !present.has(c.sourceNodeId) || !present.has(c.targetNodeId)) continue;
+    const { flowRate, delay = 0 } = c.configuration ?? {};
+    links.push({
+      id: c.id, from: c.sourceNodeId, to: c.targetNodeId, type: c.type,
+      flow: flowRate === undefined ? undefined : Math.max(0, Math.round(flowRate * UNIT)),
+      ticks: 1 + Math.max(0, Math.min(LIMITS.delayTicks, Math.round(delay * TICKS_PER_SECOND))),
+    });
+  }
+  return { nodes, links: links.sort((a, b) => byCode(a.id, b.id)) };
+}

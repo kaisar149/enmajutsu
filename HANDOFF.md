@@ -1,5 +1,15 @@
 # enMajutsu handoff
 
+**Latest: build-prompt stage 4 (headless simulation). Done-when check passes.** Not yet connected to the UI (stage 5).
+- `src/engine/sim/`: compile (circle to plan), simulate (`step`, `run`), packet, queue, rng.
+- Behaviour is data on operation definitions: emit, amplify, store, threshold, release.
+- Integers in thousandths; each hop takes at least one tick; energy ledger always balances.
+- A release with no signal link is an open channel; with one, it opens on a pulse and emits `energy-released`.
+- `step` returns that tick's causal records and keeps none; the caller decides what to retain.
+- Stability and overload are reported only; laws (stage 6) give them consequences.
+
+---
+
 **Latest: build-prompt stage 3 (data model and registries). Done-when checks pass.**
 - Definitions are JSON packages in `src/model/definitions/`; `src/engine/registry.ts` validates and registers them.
 - `src/engine/project.ts` is the project format (version 1) and migration hook; `src/state/persistence.ts` does autosave and files.

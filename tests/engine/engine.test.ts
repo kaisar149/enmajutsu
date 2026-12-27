@@ -105,10 +105,10 @@ describe('circuit graph', () => {
 describe('engine boundaries', () => {
   const dir = 'src/engine';
   it('has no DOM, UI, randomness, clock or rune-specific code', () => {
-    for (const file of readdirSync(dir)) {
+    for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.ts'))) {
       const source = readFileSync(`${dir}/${file}`, 'utf8');
-      expect(source, file).not.toMatch(/from ['"](react|three|zustand)|\bdocument\.|\bwindow\.|Math\.random|Date\.now|new Date|performance\.now/);
-      if (file !== 'runes.ts') expect(source, file).not.toMatch(/['"]core\./);
+      expect(source, file).not.toMatch(/from ['"](react|three|zustand)|\bdocument\.|\bwindow\.|Math\.random|Date\.now|new Date|performance\.now|'elemental\./);
+      expect(source, file).not.toMatch(/['"]core\./);
     }
   });
 });

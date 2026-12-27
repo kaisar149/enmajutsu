@@ -128,7 +128,13 @@
       ],
       "modifiedProperties": [],
       "executionMode": "continuous",
-      "operationType": "property"
+      "operationType": "property",
+      "behaviour": {
+        "kind": "amplify",
+        "gain": "gain",
+        "costPerGain": 100,
+        "stabilityPerGain": 50
+      }
     },
     {
       "id": "core.store",
@@ -159,7 +165,11 @@
       ],
       "modifiedProperties": [],
       "executionMode": "continuous",
-      "operationType": "transformation"
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "store",
+        "capacity": "capacity"
+      }
     },
     {
       "id": "core.compare",
@@ -176,7 +186,11 @@
       ],
       "modifiedProperties": [],
       "executionMode": "event",
-      "operationType": "rule"
+      "operationType": "rule",
+      "behaviour": {
+        "kind": "threshold",
+        "level": "threshold"
+      }
     },
     {
       "id": "core.release",
@@ -195,7 +209,10 @@
       "requiredProperties": [],
       "modifiedProperties": [],
       "executionMode": "event",
-      "operationType": "transformation"
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "release"
+      }
     },
     {
       "id": "core.brace",

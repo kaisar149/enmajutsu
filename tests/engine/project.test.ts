@@ -26,7 +26,7 @@ describe('definition packages', () => {
     const { catalog, project } = resonanceProject();
     expect(catalog.domains.get('resonance')?.name).toBe('Resonance');
     expect(project.circles[0]!.runes[0]!.configuration).toEqual({ 'resonance.frequency': 528, 'resonance.tone-name': 'C' });
-    for (const f of readdirSync('src/engine')) expect(readFileSync(`src/engine/${f}`, 'utf8')).not.toMatch(/resonance/i);
+    for (const f of readdirSync('src/engine', { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.ts'))) expect(readFileSync(`src/engine/${f}`, 'utf8')).not.toMatch(/resonance/i);
   });
   it('accepts nothing from a package with one bad reference', () => {
     const catalog = createCatalog();
