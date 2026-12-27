@@ -1,4 +1,4 @@
-import type { MagicCircle, Shape } from './types';
+import type { MagicCircle, Shape } from '../model/types';
 
 type ShapeSpec = Shape extends infer S ? (S extends Shape ? Omit<S, 'id'> : never) : never;
 export interface CircleTemplate { id: string; name: string; description: string; shapes: ShapeSpec[] }
@@ -26,6 +26,7 @@ export function createCircle(templateId: string, name = 'Untitled circle'): Magi
     geometry: { shapes: template.shapes.map((s, i) => ({ ...s, id: `shape-${i + 1}` }) as Shape) },
     runes: [],
     connections: [],
+    groups: [],
     settings: { simulationSpeed: 1, containmentEnabled: false },
   };
 }

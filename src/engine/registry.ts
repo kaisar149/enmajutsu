@@ -1,4 +1,4 @@
-import type { RuneDefinition } from './types';
+import type { RuneDefinition } from '../model/types';
 
 /** Versioned rune definitions. Old versions stay registered so old circles keep their meaning. */
 export class RuneRegistry {

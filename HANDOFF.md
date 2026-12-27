@@ -1,0 +1,49 @@
+# enMajutsu handoff
+
+**Latest: build-prompt stage 2 (circle editor). Done-when check passes.**
+Added: multi-select, groups, rotate/duplicate selection, spacing, line and path tools, shape visibility and order, Anchor and Seal runes (structural ports).
+
+**Build-prompt stage 1 is now complete:** tab bar, dock, 300px pinned or auto-hidden panels, empty states,
+`src/model`, `src/render2d`, `src/render3d`. Proposed resolutions: panels default to auto-hide below 1100px;
+gutters are 12px beside a pinned panel and 36px (holding the show button) beside a hidden one;
+zoom sits on the canvas and snapping in a menu so the toolbar stays 42px.
+Stages here are numbered as in the build prompts; the notes below use the brief's "phases".
+
+---
+
+# enMajutsu handoff
+
+**Stage:** Phase 1, application foundation (brief §22). **Status: complete**, milestone met: a basic circle can be created and edited.
+
+## Resume
+Unzip, `npm install`, `npm test`, `npm run test:e2e`, `npm run dev`. Read CLAUDE.md first.
+
+## Where things are
+| Path | Contents |
+|---|---|
+| src/model/types.ts | Circle, rune, port, connection, geometry types |
+| src/engine/graph.ts | All editing operations and connection rules |
+| src/engine/registry.ts, runes.ts | Versioned rune registry and the five built-in runes |
+| src/engine/geometry.ts, templates.ts | Radial maths, snapping, five templates |
+| src/state/store.ts | Selection, undo/redo, toast |
+| src/ui/ | App, SidePanel, Dock, Library, Inspector (editor is in src/render2d) |
+| tests/ | engine, state (Vitest), e2e (Playwright) |
+
+## Not done in Phase 1
+- Editor items from brief §4.4: multi-select, grouping, distribution; layers are show/hide only.
+- Freehand lines, curves, paths and custom shapes (§4.1).
+- Editing a connection's flow rate, delay or enabled flag.
+- Save/load (Phase 11), simulation and event log (Phase 3), 3D (Phase 6).
+- Tested in Chromium only. Screen readers not tested.
+
+## Decisions proposed where the brief was silent
+- Geometry = rings, spokes, polygons centred on (0,0), separate from the circuit.
+- Runes: fire generator, amplifier, reservoir, threshold trigger, output.
+- Runes record `definitionVersion`; `processor` is added in Phase 3.
+- `PropertyDefinition` is limited to number/boolean until the Phase 2 property registry.
+
+## Next: Phase 2 (universal data foundation)
+Property, domain and operation registries; typed properties; versioned definitions.
+Milestone: add a new domain without changing the engine. Start by moving `RuneDefinition.properties`
+onto the property registry and defining the elemental domain as data.
+Open question: bring a basic save/load forward so work survives a reload?

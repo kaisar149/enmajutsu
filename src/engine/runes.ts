@@ -1,5 +1,5 @@
 /** Built-in runes as data. The engine never branches on any of these ids. */
-import type { PropertyDefinition, RuneDefinition } from './types';
+import type { PropertyDefinition, RuneDefinition } from '../model/types';
 
 const num = (
   id: string, name: string, domain: string, defaultValue: number,
@@ -59,5 +59,21 @@ export const BUILT_IN_RUNES: readonly RuneDefinition[] = [
     ],
     properties: [],
     execution: { eventDriven: true },
+  },
+  {
+    id: 'core.anchor', name: 'Anchor', category: 'Structure', version: 1,
+    description: 'Gives a fixed point to brace against.', colour: '#a9c8a0',
+    glyph: 'M8 3v10M4 9a4 4 0 0 0 8 0M6 5h4',
+    ports: [{ id: 'hold', name: 'Hold', type: 'structural', direction: 'output' }],
+    properties: [],
+    execution: {},
+  },
+  {
+    id: 'core.seal', name: 'Seal', category: 'Structure', version: 1,
+    description: 'A containment point held by an anchor.', colour: '#e39aa6',
+    glyph: 'M3 3h10v10H3zM6 6h4v4H6z',
+    ports: [{ id: 'brace', name: 'Brace', type: 'structural', direction: 'input' }],
+    properties: [],
+    execution: {},
   },
 ];

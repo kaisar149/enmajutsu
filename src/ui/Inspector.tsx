@@ -1,6 +1,6 @@
 import * as graph from '../engine/graph';
-import type { MagicCircle, Shape } from '../engine/types';
-import { registry, useStore } from '../state/store';
+import type { MagicCircle, Shape } from '../model/types';
+import { registry, selectedRunes, useStore } from '../state/store';
 import { Icon } from './icons';
 
 /** Commits on Enter or blur, so typing does not create an undo step per key. Escape restores. */
@@ -30,8 +30,8 @@ function NumberField({ label, value, min, max, unit, onCommit }: { label: string
   );
 }
 
-const SHAPE_NAMES = { ring: 'Ring', spokes: 'Spokes', polygon: 'Polygon' } as const;
-const summary = (s: Shape) => (s.kind === 'ring' ? `radius ${s.radius}` : s.kind === 'spokes' ? `${s.count} divisions` : `${s.sides} sides`);
+const SHAPE_NAMES = { ring: 'Ring', spokes: 'Spokes', polygon: 'Polygon', path: 'Path' } as const;
+const summary = (s: Shape) => (s.kind === 'ring' ? `radius ${s.radius}` : s.kind === 'spokes' ? `${s.count} divisions` : s.kind === 'polygon' ? `${s.sides} sides` : `${s.points.length} points`);
 
 function RunePanel({ circle, id }: { circle: MagicCircle; id: string }) {
   const { edit, duplicateSelected, deleteSelected, select } = useStore.getState();
@@ -78,6 +78,21 @@ function ShapePanel({ shape }: { shape: Shape }) {
     <>
       <h2 className="name">{SHAPE_NAMES[shape.kind]}</h2>
       <p className="hint">Decoration only. It never carries energy or signals.</p>
+      {shape.kind === 'path' && shape.points.map((p, i) => (['x', 'y'] as const).map((k) => (
+        <NumberField key={`${shape.id}-${i}-${k}`} label={`Point ${i + 1} ${k.toUpperCase()}`} value={p[k]}
+          onCommit={(v) => edit((c) => graph.setPathPoint(c, shape.id, i, { ...p, [k]: v }))} />
+      )))}
+      {shape.kind === 'path' && (
+        <div className="row">
+          <button className="btn" onClick={() => edit((c) => graph.rotatePath(c, shape.id, -15))}>Rotate left</button>
+          <button className="btn" onClick={() => edit((c) => graph.rotatePath(c, shape.id, 15))}>Rotate right</button>
+        </div>
+      )}
+      <label className="check"><input type="checkbox" checked={!shape.hidden} onChange={(e) => edit((c) => graph.setShapeHidden(c, shape.id, !e.target.checked))} />Visible</label>
+      <div className="row">
+        <button className="btn" onClick={() => edit((c) => graph.reorderShape(c, shape.id, 1))}>Bring forward</button>
+        <button className="btn" onClick={() => edit((c) => graph.reorderShape(c, shape.id, -1))}>Send back</button>
+      </div>
       {fields.map(([field, value]) => (
         <NumberField key={`${shape.id}-${field}`} label={field[0]!.toUpperCase() + field.slice(1)} value={value}
           onCommit={(v) => edit((c) => graph.setShapeValue(c, shape.id, field, v))} />
@@ -92,14 +107,22 @@ function CirclePanel({ circle }: { circle: MagicCircle }) {
   const show = useStore((s) => s.show);
   return (
     <>
+      <p className="hint">Select a rune or shape on the circle to edit it.</p>
       <h2 className="label">Layers</h2>
       <label className="check"><input type="checkbox" checked={show.geometry} onChange={() => toggleLayer('geometry')} />Geometry</label>
       <label className="check"><input type="checkbox" checked={show.circuit} onChange={() => toggleLayer('circuit')} />Circuit</label>
       <h2 className="label">Geometry</h2>
       {circle.geometry.shapes.map((s) => (
         <button key={s.id} className="list-item" onClick={() => select({ kind: 'shape', id: s.id })}>
-          {SHAPE_NAMES[s.kind]} <span>{summary(s)}</span>
+          {SHAPE_NAMES[s.kind]} <span>{summary(s)}{s.hidden ? ', hidden' : ''}</span>
         </button>
+      ))}
+      {([['Line', [{ x: -100, y: 0 }, { x: 100, y: 0 }]], ['Path', [{ x: -100, y: 60 }, { x: 0, y: -80 }, { x: 100, y: 60 }]]] as const).map(([label, pts]) => (
+        <button key={label} className="add-slot" onClick={() => {
+          let id = '';
+          edit((c) => { const added = graph.addPath(c, [...pts]); id = added.shapeId; return added.circle; });
+          select({ kind: 'shape', id });
+        }}>+ {label}</button>
       ))}
       {(['ring', 'spokes', 'polygon'] as const).map((kind) => (
         <button key={kind} className="add-slot" onClick={() => {
@@ -112,10 +135,39 @@ function CirclePanel({ circle }: { circle: MagicCircle }) {
   );
 }
 
+function ManyPanel({ circle, ids }: { circle: MagicCircle; ids: string[] }) {
+  const { edit, duplicateSelected, deleteSelected } = useStore.getState();
+  const grouped = circle.groups.some((g) => g.runeIds.some((id) => ids.includes(id)));
+  const action = (label: string, change: (c: MagicCircle) => MagicCircle, disabled = false) => (
+    <button className="btn" disabled={disabled} onClick={() => edit(change)}>{label}</button>
+  );
+  return (
+    <>
+      <h2 className="name">{ids.length} runes</h2>
+      <div className="row wrap">
+        {action('Group', (c) => graph.groupRunes(c, ids))}
+        {action('Ungroup', (c) => graph.ungroupRunes(c, ids), !grouped)}
+      </div>
+      <h2 className="label">Arrange</h2>
+      <div className="row wrap">
+        {action('Space around circle', (c) => graph.distributeAround(c, ids))}
+        {action('Space in a line', (c) => graph.distributeInLine(c, ids), ids.length < 3)}
+        {action('Rotate left', (c) => graph.rotateRunes(c, ids, -15))}
+        {action('Rotate right', (c) => graph.rotateRunes(c, ids, 15))}
+      </div>
+      <div className="row">
+        <button className="btn" onClick={duplicateSelected}>Duplicate</button>
+        <button className="btn danger" onClick={deleteSelected}>Delete</button>
+      </div>
+    </>
+  );
+}
+
 export function Inspector() {
   const { circle, selection } = useStore();
   const { select, deleteSelected } = useStore.getState();
   let body = <CirclePanel circle={circle} />;
+  if (selection?.kind === 'runes') body = <ManyPanel circle={circle} ids={selectedRunes(selection)} />;
   if (selection?.kind === 'rune') body = <RunePanel circle={circle} id={selection.id} />;
   if (selection?.kind === 'shape') body = <ShapePanel shape={circle.geometry.shapes.find((s) => s.id === selection.id)!} />;
   if (selection?.kind === 'link') {
@@ -129,11 +181,11 @@ export function Inspector() {
     );
   }
   return (
-    <aside className="panel" aria-label="Inspector">
+    <>
       {selection && (
         <button className="icon-btn close" aria-label="Back to circle" onClick={() => select(null)}><Icon name="close" /></button>
       )}
       {body}
-    </aside>
+    </>
   );
 }

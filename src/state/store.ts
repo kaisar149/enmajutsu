@@ -4,12 +4,16 @@ import * as graph from '../engine/graph';
 import { RuneRegistry } from '../engine/registry';
 import { BUILT_IN_RUNES } from '../engine/runes';
 import { createCircle } from '../engine/templates';
-import type { MagicCircle } from '../engine/types';
+import type { MagicCircle } from '../model/types';
 
 export const registry = new RuneRegistry(BUILT_IN_RUNES);
 const HISTORY_LIMIT = 200;
 
-export type Selection = { kind: 'rune' | 'link' | 'shape'; id: string } | null;
+export type Selection = { kind: 'rune' | 'link' | 'shape'; id: string } | { kind: 'runes'; ids: string[] } | null;
+export type Tool = 'select' | 'line' | 'path';
+
+export const selectedRunes = (s: Selection): string[] => (s?.kind === 'rune' ? [s.id] : s?.kind === 'runes' ? s.ids : []);
+const runeSelection = (ids: string[]): Selection => (ids.length > 1 ? { kind: 'runes', ids } : ids.length ? { kind: 'rune', id: ids[0]! } : null);
 export interface Toast { id: number; message: string; undo: boolean }
 
 interface State {
@@ -21,6 +25,11 @@ interface State {
   snap: SnapSettings;
   show: { geometry: boolean; circuit: boolean };
   toast: Toast | null;
+  tool: Tool;
+  setTool: (tool: Tool) => void;
+  /** Selects a rune with its group. `toggle` adds or removes it from the current selection. */
+  pickRune: (id: string, toggle?: boolean) => void;
+  selectRunes: (ids: string[]) => void;
   /** Records one undo step. Returning the same circle records nothing. */
   edit: (change: (c: MagicCircle) => MagicCircle) => boolean;
   undo: () => void;
@@ -41,8 +50,11 @@ interface State {
 /** Drops a selection or pending port that no longer exists (after undo, redo or delete). */
 function prune(circle: MagicCircle, selection: Selection, pending: graph.PortRef | null) {
   const lists = { rune: circle.runes, link: circle.connections, shape: circle.geometry.shapes };
+  const keep = selection?.kind === 'runes'
+    ? runeSelection(selection.ids.filter((id) => circle.runes.some((r) => r.id === id)))
+    : selection && lists[selection.kind].some((x) => x.id === selection.id) ? selection : null;
   return {
-    selection: selection && lists[selection.kind].some((x) => x.id === selection.id) ? selection : null,
+    selection: keep,
     pending: pending && circle.runes.some((r) => r.id === pending.nodeId) ? pending : null,
   };
 }
@@ -77,6 +89,16 @@ export const useStore = create<State>()((set, get) => ({
     set({ circle: next, past: [...past, circle], future: rest, toast: null, ...prune(next, selection, pending) });
   },
   select: (selection) => set({ selection }),
+  tool: 'select',
+  setTool: (tool) => set({ tool, pending: null }),
+  selectRunes: (ids) => set({ selection: runeSelection(graph.withGroups(get().circle, ids)) }),
+  pickRune: (id, toggle = false) => {
+    const { circle, selection, selectRunes } = get();
+    const current = selectedRunes(selection);
+    const unit = graph.withGroups(circle, [id]);
+    if (toggle) selectRunes(current.includes(id) ? current.filter((x) => !unit.includes(x)) : [...current, ...unit]);
+    else selectRunes(unit);
+  },
   addRune: (definitionId, at) => {
     let runeId = '';
     get().edit((c) => {
@@ -87,23 +109,27 @@ export const useStore = create<State>()((set, get) => ({
     set({ selection: { kind: 'rune', id: runeId }, show: { ...get().show, circuit: true } });
   },
   duplicateSelected: () => {
-    const { selection } = get();
-    if (selection?.kind !== 'rune') return;
-    let runeId = selection.id;
+    const ids = selectedRunes(get().selection);
+    if (!ids.length) return;
+    let made = ids;
     get().edit((c) => {
-      const copy = graph.duplicateRune(c, selection.id);
-      if (!copy) return c;
-      runeId = copy.runeId;
+      const copy = graph.duplicateRunes(c, ids);
+      made = copy.runeIds;
       return copy.circle;
     });
-    set({ selection: { kind: 'rune', id: runeId } });
+    set({ selection: runeSelection(made) });
   },
   deleteSelected: () => {
     const { selection, edit, notify } = get();
     if (!selection) return;
-    const remove = { rune: graph.removeRune, link: graph.disconnect, shape: graph.removeShape }[selection.kind];
-    const label = { rune: 'Rune', link: 'Connection', shape: 'Shape' }[selection.kind];
-    if (edit((c) => remove(c, selection.id))) notify(`${label} deleted`, true);
+    if (selection.kind === 'link') {
+      if (edit((c) => graph.disconnect(c, selection.id))) notify('Connection deleted', true);
+    } else if (selection.kind === 'shape') {
+      if (edit((c) => graph.removeShape(c, selection.id))) notify('Shape deleted', true);
+    } else {
+      const ids = selectedRunes(selection);
+      if (edit((c) => graph.removeRunes(c, ids))) notify(ids.length > 1 ? `${ids.length} runes deleted` : 'Rune deleted', true);
+    }
   },
   choosePort: (port) => {
     const { pending, circle, notify } = get();

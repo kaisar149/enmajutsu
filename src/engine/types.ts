@@ -62,9 +62,10 @@ export interface CircuitConnection {
 
 /** Decorative geometry. Centred on (0,0). Never creates a functional connection. */
 export type Shape =
-  | { id: string; kind: 'ring'; radius: number }
-  | { id: string; kind: 'spokes'; count: number; inner: number; outer: number; rotation: number }
-  | { id: string; kind: 'polygon'; sides: number; radius: number; rotation: number };
+  | { id: string; hidden?: boolean; kind: 'path'; points: { x: number; y: number }[]; closed: boolean }
+  | { id: string; hidden?: boolean; kind: 'ring'; radius: number }
+  | { id: string; hidden?: boolean; kind: 'spokes'; count: number; inner: number; outer: number; rotation: number }
+  | { id: string; hidden?: boolean; kind: 'polygon'; sides: number; radius: number; rotation: number };
 
 export interface CircleGeometry {
   shapes: Shape[];
@@ -77,5 +78,7 @@ export interface MagicCircle {
   geometry: CircleGeometry;
   runes: RuneInstance[];
   connections: CircuitConnection[];
+  /** Editing convenience only: grouped runes are selected together. No effect on the circuit. */
+  groups: { id: string; runeIds: string[] }[];
   settings: { simulationSpeed: number; containmentEnabled: boolean };
 }

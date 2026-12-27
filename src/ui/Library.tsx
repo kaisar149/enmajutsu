@@ -1,13 +1,13 @@
 import { registry, useStore } from '../state/store';
-import { DRAG_TYPE } from './CircleEditor';
-import { freeSlot } from './layout';
+import { DRAG_TYPE } from '../render2d/CircleEditor';
+import { freeSlot } from '../render2d/layout';
 
 export function Library() {
   const addRune = useStore((s) => s.addRune);
   const runes = registry.list();
   const categories = [...new Set(runes.map((r) => r.category))];
   return (
-    <aside className="panel" aria-label="Rune library">
+    <>
       {categories.map((category) => (
         <section key={category} className="group">
           <h2 className="label">{category}</h2>
@@ -26,6 +26,6 @@ export function Library() {
         </section>
       ))}
       <p className="hint">Click to add, or drag onto the circle.</p>
-    </aside>
+    </>
   );
 }

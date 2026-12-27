@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { rotateRune } from '../engine/graph';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { groupRunes, rotateRune, rotateRunes, ungroupRunes } from '../engine/graph';
 import { TEMPLATES } from '../engine/templates';
-import { useStore } from '../state/store';
-import { CircleEditor, HOME_VIEW, zoomBy, type View } from './CircleEditor';
+import { selectedRunes, useStore } from '../state/store';
+import { CircleEditor, HOME_VIEW, zoomBy, type View } from '../render2d/CircleEditor';
 import { Icon } from './icons';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
+import { CanvasHint } from './CanvasHint';
+import { Dock } from './Dock';
+import { EmptySection, SECTIONS, type Section } from './sections';
+import { SidePanel } from './SidePanel';
+import { usePreference } from './usePreference';
 
 declare global {
   interface Window {
@@ -38,8 +43,9 @@ function Appearance() {
   );
 }
 
-function useShortcuts() {
+function useShortcuts(active: boolean) {
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as Element;
       // Text fields keep their own undo, delete and letters.
@@ -50,6 +56,16 @@ function useShortcuts() {
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) s.redo(); else s.undo(); }
       else if (mod && key === 'y') { e.preventDefault(); s.redo(); }
       else if (mod && key === 'd') { e.preventDefault(); s.duplicateSelected(); }
+      else if (mod && key === 'a') { e.preventDefault(); s.selectRunes(s.circle.runes.map((r) => r.id)); }
+      else if (mod && key === 'g') {
+        e.preventDefault();
+        const ids = selectedRunes(s.selection);
+        s.edit((c) => (e.shiftKey ? ungroupRunes(c, ids) : groupRunes(c, ids)));
+      }
+      else if (!mod && key === 'r' && s.selection?.kind === 'runes') {
+        const ids = s.selection.ids;
+        s.edit((c) => rotateRunes(c, ids, e.shiftKey ? -15 : 15));
+      }
       else if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); s.deleteSelected(); }
       else if (!mod && key === 'r' && s.selection?.kind === 'rune') {
         const id = s.selection.id;
@@ -59,7 +75,7 @@ function useShortcuts() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [active]);
 }
 
 function Toast() {
@@ -82,12 +98,27 @@ function Toast() {
   );
 }
 
+/** Below this width two pinned panels would squeeze the circle, so they auto-hide unless pinned. */
+const WIDE = '(min-width: 1100px)';
+function useWide() {
+  return useSyncExternalStore(
+    (changed) => { const m = window.matchMedia(WIDE); m.addEventListener('change', changed); return () => m.removeEventListener('change', changed); },
+    () => window.matchMedia(WIDE).matches,
+  );
+}
+
 export function App() {
-  const { circle, past, future, snap, pending } = useStore();
-  const { edit, undo, redo, newCircle, setSnap } = useStore.getState();
+  const { circle, past, future, snap, tool } = useStore();
+  const { edit, undo, redo, newCircle, setSnap, setTool } = useStore.getState();
   const [view, setViewState] = useState<View>(HOME_VIEW);
   const setView = useCallback((update: (v: View) => View) => setViewState(update), []);
-  useShortcuts();
+  const [section, setSection] = useState<Section>('Circle');
+  const wide = useWide();
+  const [libraryPin, setLibraryPin] = usePreference('layout.library');
+  const [inspectorPin, setInspectorPin] = usePreference('layout.inspector');
+  const [dock, setDock] = usePreference('layout.dock');
+  useShortcuts(section === 'Circle');
+  const go = (next: Section) => { setTool('select'); setSection(next); };
 
   const rename = (value: string) => {
     const name = value.trim();
@@ -97,48 +128,66 @@ export function App() {
   return (
     <div className="app">
       <header className="menubar"><span className="brand">enMajutsu</span><span className="spacer" /><Appearance /></header>
-      <div className="toolbar">
-        <input
-          key={circle.name}
-          className="title-input"
-          aria-label="Circle name"
-          defaultValue={circle.name}
-          onBlur={(e) => { rename(e.currentTarget.value); e.currentTarget.value = useStore.getState().circle.name; }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') e.currentTarget.value = circle.name;
-            if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
-          }}
-        />
-        <select aria-label="New circle from template" value="" onChange={(e) => newCircle(e.target.value)}>
-          <option value="" disabled>New from template…</option>
-          {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-        <button className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><Icon name="undo" /></button>
-        <button className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Icon name="redo" /></button>
-        <span className="spacer" />
-        <span className="label">Snap</span>
-        {(['rings', 'radial', 'grid'] as const).map((k) => (
-          <button key={k} className="tool-btn toggle" aria-pressed={snap[k]} onClick={() => setSnap({ [k]: !snap[k] })}>
-            {k[0]!.toUpperCase() + k.slice(1)}
-          </button>
-        ))}
-        <select aria-label="Radial divisions" value={snap.divisions} onChange={(e) => setSnap({ divisions: Number(e.target.value) })}>
-          {[4, 5, 6, 8, 10, 12, 16, 24, 36].map((n) => <option key={n} value={n}>÷{n}</option>)}
-        </select>
-        <button className="icon-btn" aria-label="Zoom out" onClick={() => setView((v) => zoomBy(v, 1 / 1.2))}><Icon name="minus" /></button>
-        <button className="icon-btn" aria-label="Zoom in" onClick={() => setView((v) => zoomBy(v, 1.2))}><Icon name="plus" /></button>
-        <button className="icon-btn" aria-label="Fit circle" onClick={() => setView(() => HOME_VIEW)}><Icon name="fit" /></button>
-      </div>
-      <div className="workspace">
-        <Library />
-        <main className="stage"><CircleEditor view={view} setView={setView} /></main>
-        <Inspector />
-      </div>
-      <footer className="statusbar">
-        <span>{circle.runes.length} runes · {circle.connections.length} connections</span>
-        <span>{pending ? 'Now choose a matching input port. Escape cancels.' : 'To connect: choose an output port, then an input port.'}</span>
-        <span>Not saved: reloading clears the circle.</span>
-      </footer>
+      {section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
+        <div className="workspace">
+          <SidePanel side="left" label="Rune library" pinned={libraryPin ?? wide} onPin={setLibraryPin}><Library /></SidePanel>
+          <main className="centre">
+          <div className="toolbar">
+            <input
+              key={circle.name}
+              className="title-input"
+              aria-label="Circle name"
+              defaultValue={circle.name}
+              onBlur={(e) => { rename(e.currentTarget.value); e.currentTarget.value = useStore.getState().circle.name; }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') e.currentTarget.value = circle.name;
+                if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+              }}
+            />
+            <select aria-label="New circle from template" value="" onChange={(e) => newCircle(e.target.value)}>
+              <option value="" disabled>New from template…</option>
+              {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <button className="icon-btn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><Icon name="undo" /></button>
+            <button className="icon-btn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><Icon name="redo" /></button>
+            <div className="segmented" role="group" aria-label="Tool">
+              {(['select', 'line', 'path'] as const).map((t) => (
+                <button key={t} aria-pressed={tool === t} onClick={() => setTool(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>
+              ))}
+            </div>
+            <span className="spacer" />
+            <details className="snap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector('summary')!.focus(); } }}>
+              <summary className="tool-btn">Snap</summary>
+              <div className="menu-list">
+                {(['rings', 'radial', 'grid'] as const).map((k) => (
+                  <label key={k} className="check"><input type="checkbox" checked={snap[k]} onChange={() => setSnap({ [k]: !snap[k] })} />{k[0]!.toUpperCase() + k.slice(1)}</label>
+                ))}
+                <label className="check">Divisions
+                  <select aria-label="Radial divisions" value={snap.divisions} onChange={(e) => setSnap({ divisions: Number(e.target.value) })}>
+                    {[4, 5, 6, 8, 10, 12, 16, 24, 36].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+              </div>
+            </details>
+          </div>
+            <div className="stage">
+              <CircleEditor view={view} setView={setView} />
+              <CanvasHint />
+              <div className="zoom" role="group" aria-label="Zoom">
+                <button className="icon-btn" aria-label="Zoom out" onClick={() => setView((v) => zoomBy(v, 1 / 1.2))}><Icon name="minus" /></button>
+                <button className="icon-btn" aria-label="Zoom in" onClick={() => setView((v) => zoomBy(v, 1.2))}><Icon name="plus" /></button>
+                <button className="icon-btn" aria-label="Fit circle" onClick={() => setView(() => HOME_VIEW)}><Icon name="fit" /></button>
+              </div>
+            </div>
+            <Dock open={dock ?? true} onToggle={() => setDock(!(dock ?? true))} />
+          </main>
+          <SidePanel side="right" label="Inspector" pinned={inspectorPin ?? wide} onPin={setInspectorPin}><Inspector /></SidePanel>
+        </div>
+      )}
+      <nav className="tabbar" aria-label="Workshops">
+        {SECTIONS.map((s) => <button key={s} className="tab" aria-current={section === s || undefined} onClick={() => go(s)}>{s}</button>)}
+      </nav>
       <Toast />
     </div>
   );
