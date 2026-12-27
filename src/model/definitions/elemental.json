@@ -1,0 +1,113 @@
+{
+  "domains": [
+    {
+      "id": "elemental",
+      "version": 1,
+      "name": "Elemental",
+      "description": "Fire, water, earth, air and electricity.",
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "elemental.emit-fire",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [
+        "energy"
+      ],
+      "interactions": [],
+      "tags": [
+        "foundational"
+      ],
+      "author": "enMajutsu"
+    }
+  ],
+  "properties": [
+    {
+      "id": "output-rate",
+      "version": 1,
+      "name": "Output rate",
+      "type": "number",
+      "semantic": "energy-rate",
+      "domain": "elemental",
+      "defaultValue": 10,
+      "minimum": 0,
+      "maximum": 1000,
+      "mutable": true,
+      "description": "Energy produced each second.",
+      "unit": "E/s"
+    }
+  ],
+  "operations": [
+    {
+      "id": "elemental.emit-fire",
+      "version": 1,
+      "name": "Emit fire",
+      "domain": "elemental",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "fire"
+          ]
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation"
+    }
+  ],
+  "runes": [
+    {
+      "id": "core.fire-generator",
+      "version": 1,
+      "name": "Fire generator",
+      "category": "Sources",
+      "description": "Produces fire energy.",
+      "colour": "#e58f72",
+      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "ports": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "fire"
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "elemental.emit-fire",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

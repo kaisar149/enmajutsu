@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { groupRunes, rotateRune, rotateRunes, ungroupRunes } from '../engine/graph';
 import { TEMPLATES } from '../engine/templates';
+import { openFile, saveToFile } from '../state/persistence';
 import { selectedRunes, useStore } from '../state/store';
 import { CircleEditor, HOME_VIEW, zoomBy, type View } from '../render2d/CircleEditor';
 import { Icon } from './icons';
@@ -39,6 +40,18 @@ function Appearance() {
             style={{ background: hex }} onClick={() => apply({ accent: hex })} />
         ))}
       </div>
+    </div>
+  );
+}
+
+function FileActions() {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="row">
+      <button className="tool-btn menu" onClick={() => input.current!.click()}>Open</button>
+      <button className="tool-btn menu" onClick={saveToFile}>Save</button>
+      <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Open project file"
+        onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void openFile(file); }} />
     </div>
   );
 }
@@ -83,7 +96,7 @@ function Toast() {
   const { undo, dismissToast } = useStore.getState();
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(dismissToast, 5000);
+    const timer = window.setTimeout(dismissToast, toast.undo ? 5000 : 9000);
     return () => window.clearTimeout(timer);
   }, [toast, dismissToast]);
   return (
@@ -127,7 +140,7 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="menubar"><span className="brand">enMajutsu</span><span className="spacer" /><Appearance /></header>
+      <header className="menubar"><span className="brand">enMajutsu</span><FileActions /><span className="spacer" /><Appearance /></header>
       {section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
         <div className="workspace">
           <SidePanel side="left" label="Rune library" pinned={libraryPin ?? wide} onPin={setLibraryPin}><Library /></SidePanel>

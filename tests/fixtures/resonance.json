@@ -1,0 +1,134 @@
+{
+  "domains": [
+    {
+      "id": "resonance",
+      "version": 1,
+      "name": "Resonance",
+      "description": "Vibration and sympathetic response.",
+      "properties": [
+        {
+          "id": "resonance.frequency",
+          "version": 1
+        },
+        {
+          "id": "resonance.tone-name",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "resonance.vibrate",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [
+        "energy"
+      ],
+      "interactions": [],
+      "tags": [
+        "experimental"
+      ],
+      "author": "Fixture"
+    }
+  ],
+  "properties": [
+    {
+      "id": "resonance.frequency",
+      "version": 1,
+      "name": "Frequency",
+      "type": "number",
+      "semantic": "frequency",
+      "domain": "resonance",
+      "defaultValue": 440,
+      "minimum": 1,
+      "maximum": 20000,
+      "mutable": true,
+      "description": "Vibrations each second.",
+      "unit": "Hz"
+    },
+    {
+      "id": "resonance.tone-name",
+      "version": 1,
+      "name": "Tone name",
+      "type": "string",
+      "semantic": "label",
+      "domain": "resonance",
+      "defaultValue": "A",
+      "mutable": true,
+      "description": "A name for the tone."
+    }
+  ],
+  "operations": [
+    {
+      "id": "resonance.vibrate",
+      "version": 1,
+      "name": "Vibrate",
+      "domain": "resonance",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "tone",
+          "name": "Tone",
+          "type": "signal",
+          "direction": "output",
+          "semantic": "frequency"
+        }
+      ],
+      "requiredProperties": [],
+      "modifiedProperties": [
+        {
+          "id": "resonance.frequency",
+          "version": 1
+        }
+      ],
+      "executionMode": "continuous",
+      "operationType": "property"
+    }
+  ],
+  "runes": [
+    {
+      "id": "resonance.bell",
+      "version": 1,
+      "name": "Resonant bell",
+      "category": "Resonance",
+      "description": "Rings at a chosen frequency.",
+      "colour": "#8fb8e6",
+      "glyph": "M8 2v12M4 6h8",
+      "ports": [
+        {
+          "id": "tone",
+          "name": "Tone",
+          "type": "signal",
+          "direction": "output",
+          "semantic": "frequency"
+        },
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        }
+      ],
+      "properties": [
+        {
+          "id": "resonance.frequency",
+          "version": 1
+        },
+        {
+          "id": "resonance.tone-name",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "resonance.vibrate",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

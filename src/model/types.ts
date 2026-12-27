@@ -9,20 +9,67 @@ export interface PortDefinition {
   direction: PortDirection;
   acceptedElements?: string[];
   capacity?: number;
+  /** When both ends of a link declare one, they must match. */
+  semantic?: string;
 }
+
+export interface Vector3 { x: number; y: number; z: number }
+export type StorageType = 'number' | 'boolean' | 'string' | 'vector3';
+export type PropertyValue = number | boolean | string | Vector3;
+
+/** A versioned definition is addressed by both, so old projects keep their meaning. */
+export interface Ref { id: string; version: number }
 
 export interface PropertyDefinition {
   id: string;
+  version: number;
   name: string;
-  type: 'number' | 'boolean';
+  /** How the value is stored. */
+  type: StorageType;
+  /** What the value means. Equal storage types are not interchangeable if this differs. */
+  semantic: string;
   domain: string;
   unit?: string;
-  defaultValue: number | boolean;
+  defaultValue: PropertyValue;
   minimum?: number;
   maximum?: number;
   mutable: boolean;
   description: string;
 }
+
+export interface OperationDefinition {
+  id: string;
+  version: number;
+  name: string;
+  domain: string;
+  inputs: PortDefinition[];
+  outputs: PortDefinition[];
+  requiredProperties: Ref[];
+  modifiedProperties: Ref[];
+  executionMode: 'continuous' | 'event' | 'hybrid';
+  operationType: 'property' | 'transformation' | 'relationship' | 'rule';
+  resourceCost?: { energy: number };
+  stabilityCost?: number;
+}
+
+export interface InteractionDefinition { id: string; withDomain: string; description: string }
+
+export interface DomainDefinition {
+  id: string;
+  version: number;
+  name: string;
+  description: string;
+  properties: Ref[];
+  operations: Ref[];
+  laws: string[];
+  compatibleDomains: string[];
+  interactions: InteractionDefinition[];
+  tags: string[];
+  author: string;
+}
+
+/** A rune's use of a registered property, optionally with its own default and range. */
+export interface PropertyUse extends Ref { defaultValue?: PropertyValue; minimum?: number; maximum?: number }
 
 export interface RuneDefinition {
   id: string;
@@ -37,7 +84,19 @@ export interface RuneDefinition {
   ports: PortDefinition[];
   properties: PropertyDefinition[];
   execution: { continuous?: boolean; eventDriven?: boolean };
-  // `processor` (brief §5.1) arrives with the simulation in Phase 3.
+  operations: Ref[];
+  // `processor` (brief §5.1) arrives with the simulation.
+}
+
+/** A rune as stored in a package or project: properties are references. */
+export type RuneSource = Omit<RuneDefinition, 'properties'> & { properties: PropertyUse[] };
+
+/** Definitions as data. Built-in and custom content use the same shape. */
+export interface DefinitionPackage {
+  domains: DomainDefinition[];
+  properties: PropertyDefinition[];
+  operations: OperationDefinition[];
+  runes: RuneSource[];
 }
 
 export interface RuneInstance {
@@ -45,7 +104,7 @@ export interface RuneInstance {
   definitionId: string;
   definitionVersion: number;
   position: { x: number; y: number; rotation: number };
-  configuration: Record<string, number | boolean>;
+  configuration: Record<string, PropertyValue>;
   enabled: boolean;
 }
 

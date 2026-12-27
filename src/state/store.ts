@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 import { DEFAULT_SNAP, type SnapSettings } from '../engine/geometry';
 import * as graph from '../engine/graph';
-import { RuneRegistry } from '../engine/registry';
-import { BUILT_IN_RUNES } from '../engine/runes';
+import { createCatalog } from '../engine/builtins';
 import { createCircle } from '../engine/templates';
 import type { MagicCircle } from '../model/types';
 
-export const registry = new RuneRegistry(BUILT_IN_RUNES);
+export const catalog = createCatalog();
+export const registry = catalog.runes;
 const HISTORY_LIMIT = 200;
 
 export type Selection = { kind: 'rune' | 'link' | 'shape'; id: string } | { kind: 'runes'; ids: string[] } | null;
@@ -26,6 +26,11 @@ interface State {
   show: { geometry: boolean; circuit: boolean };
   toast: Toast | null;
   tool: Tool;
+  saveState: 'saved' | 'off';
+  /** Bumped when definitions are loaded, so lists built from the registries redraw. */
+  catalogRevision: number;
+  setSaveState: (saveState: 'saved' | 'off') => void;
+  catalogChanged: () => void;
   setTool: (tool: Tool) => void;
   /** Selects a rune with its group. `toggle` adds or removes it from the current selection. */
   pickRune: (id: string, toggle?: boolean) => void;
@@ -90,6 +95,10 @@ export const useStore = create<State>()((set, get) => ({
   },
   select: (selection) => set({ selection }),
   tool: 'select',
+  saveState: 'off',
+  catalogRevision: 0,
+  setSaveState: (saveState) => { if (get().saveState !== saveState) set({ saveState }); },
+  catalogChanged: () => set({ catalogRevision: get().catalogRevision + 1 }),
   setTool: (tool) => set({ tool, pending: null }),
   selectRunes: (ids) => set({ selection: runeSelection(graph.withGroups(get().circle, ids)) }),
   pickRune: (id, toggle = false) => {

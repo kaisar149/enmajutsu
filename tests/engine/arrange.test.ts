@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as graph from '../../src/engine/graph';
-import { RuneRegistry } from '../../src/engine/registry';
-import { BUILT_IN_RUNES } from '../../src/engine/runes';
+import { createCatalog } from '../../src/engine/builtins';
 import { createCircle } from '../../src/engine/templates';
 
-const registry = new RuneRegistry(BUILT_IN_RUNES);
+const registry = createCatalog().runes;
 const add = (c: ReturnType<typeof createCircle>, id: string, x: number, y: number) => graph.addRune(c, registry, id, { x, y }).circle;
 const pair = () => {
   let c = add(add(createCircle('basic'), 'core.fire-generator', -100, 0), 'core.amplifier', 100, 0);

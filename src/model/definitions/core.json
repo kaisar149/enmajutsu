@@ -1,0 +1,434 @@
+{
+  "domains": [
+    {
+      "id": "energy",
+      "version": 1,
+      "name": "Energy",
+      "description": "Generation, storage and release of magical energy.",
+      "properties": [
+        {
+          "id": "gain",
+          "version": 1
+        },
+        {
+          "id": "capacity",
+          "version": 1
+        },
+        {
+          "id": "threshold",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "core.amplify",
+          "version": 1
+        },
+        {
+          "id": "core.store",
+          "version": 1
+        },
+        {
+          "id": "core.compare",
+          "version": 1
+        },
+        {
+          "id": "core.release",
+          "version": 1
+        },
+        {
+          "id": "core.brace",
+          "version": 1
+        },
+        {
+          "id": "core.seal",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [],
+      "interactions": [],
+      "tags": [
+        "foundational"
+      ],
+      "author": "enMajutsu"
+    }
+  ],
+  "properties": [
+    {
+      "id": "gain",
+      "version": 1,
+      "name": "Gain",
+      "type": "number",
+      "semantic": "ratio",
+      "domain": "energy",
+      "defaultValue": 2,
+      "minimum": 0,
+      "maximum": 10,
+      "mutable": true,
+      "description": "Multiplier applied to intensity.",
+      "unit": "×"
+    },
+    {
+      "id": "capacity",
+      "version": 1,
+      "name": "Capacity",
+      "type": "number",
+      "semantic": "energy-quantity",
+      "domain": "energy",
+      "defaultValue": 100,
+      "minimum": 1,
+      "maximum": 100000,
+      "mutable": true,
+      "description": "Most energy it can hold.",
+      "unit": "E"
+    },
+    {
+      "id": "threshold",
+      "version": 1,
+      "name": "Threshold",
+      "type": "number",
+      "semantic": "energy-quantity",
+      "domain": "energy",
+      "defaultValue": 50,
+      "minimum": 0,
+      "maximum": 100000,
+      "mutable": true,
+      "description": "Level at which it fires.",
+      "unit": "E"
+    }
+  ],
+  "operations": [
+    {
+      "id": "core.amplify",
+      "version": 1,
+      "name": "Amplify",
+      "domain": "energy",
+      "inputs": [
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output"
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "gain",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "property"
+    },
+    {
+      "id": "core.store",
+      "version": 1,
+      "name": "Store",
+      "domain": "energy",
+      "inputs": [
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output"
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "capacity",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation"
+    },
+    {
+      "id": "core.compare",
+      "version": 1,
+      "name": "Compare to threshold",
+      "domain": "energy",
+      "inputs": [],
+      "outputs": [],
+      "requiredProperties": [
+        {
+          "id": "threshold",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "event",
+      "operationType": "rule"
+    },
+    {
+      "id": "core.release",
+      "version": 1,
+      "name": "Release",
+      "domain": "energy",
+      "inputs": [
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        }
+      ],
+      "outputs": [],
+      "requiredProperties": [],
+      "modifiedProperties": [],
+      "executionMode": "event",
+      "operationType": "transformation"
+    },
+    {
+      "id": "core.brace",
+      "version": 1,
+      "name": "Brace",
+      "domain": "energy",
+      "inputs": [],
+      "outputs": [],
+      "requiredProperties": [],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "relationship"
+    },
+    {
+      "id": "core.seal",
+      "version": 1,
+      "name": "Seal",
+      "domain": "energy",
+      "inputs": [],
+      "outputs": [],
+      "requiredProperties": [],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "relationship"
+    }
+  ],
+  "runes": [
+    {
+      "id": "core.amplifier",
+      "version": 1,
+      "name": "Amplifier",
+      "category": "Transforms",
+      "description": "Raises the strength of energy passing through.",
+      "colour": "#e5b567",
+      "glyph": "M3 13L8 3l5 10zM8 8v3",
+      "ports": [
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        },
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output"
+        }
+      ],
+      "properties": [
+        {
+          "id": "gain",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "core.amplify",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.reservoir",
+      "version": 1,
+      "name": "Reservoir",
+      "category": "Storage",
+      "description": "Stores energy and reports its level.",
+      "colour": "#8fb8e6",
+      "glyph": "M3 4h10v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h10",
+      "ports": [
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        },
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output"
+        },
+        {
+          "id": "level",
+          "name": "Level",
+          "type": "signal",
+          "direction": "output",
+          "semantic": "energy-quantity"
+        }
+      ],
+      "properties": [
+        {
+          "id": "capacity",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "core.store",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.threshold-trigger",
+      "version": 1,
+      "name": "Threshold trigger",
+      "category": "Control",
+      "description": "Signals when its input reaches a threshold.",
+      "colour": "#bba9e6",
+      "glyph": "M2 12h5V4h7M2 8h2M6 8h2M10 8h2",
+      "ports": [
+        {
+          "id": "level",
+          "name": "Level",
+          "type": "signal",
+          "direction": "input",
+          "semantic": "energy-quantity"
+        },
+        {
+          "id": "fired",
+          "name": "Fired",
+          "type": "signal",
+          "direction": "output",
+          "semantic": "pulse"
+        }
+      ],
+      "properties": [
+        {
+          "id": "threshold",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "eventDriven": true
+      },
+      "operations": [
+        {
+          "id": "core.compare",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.output",
+      "version": 1,
+      "name": "Output",
+      "category": "Outputs",
+      "description": "Releases stored energy when triggered.",
+      "colour": "#8dd0c4",
+      "glyph": "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+      "ports": [
+        {
+          "id": "in",
+          "name": "Energy in",
+          "type": "energy",
+          "direction": "input"
+        },
+        {
+          "id": "release",
+          "name": "Release",
+          "type": "signal",
+          "direction": "input",
+          "semantic": "pulse"
+        }
+      ],
+      "properties": [],
+      "execution": {
+        "eventDriven": true
+      },
+      "operations": [
+        {
+          "id": "core.release",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.anchor",
+      "version": 1,
+      "name": "Anchor",
+      "category": "Structure",
+      "description": "Gives a fixed point to brace against.",
+      "colour": "#a9c8a0",
+      "glyph": "M8 3v10M4 9a4 4 0 0 0 8 0M6 5h4",
+      "ports": [
+        {
+          "id": "hold",
+          "name": "Hold",
+          "type": "structural",
+          "direction": "output"
+        }
+      ],
+      "properties": [],
+      "execution": {},
+      "operations": [
+        {
+          "id": "core.brace",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.seal",
+      "version": 1,
+      "name": "Seal",
+      "category": "Structure",
+      "description": "A containment point held by an anchor.",
+      "colour": "#e39aa6",
+      "glyph": "M3 3h10v10H3zM6 6h4v4H6z",
+      "ports": [
+        {
+          "id": "brace",
+          "name": "Brace",
+          "type": "structural",
+          "direction": "input"
+        }
+      ],
+      "properties": [],
+      "execution": {},
+      "operations": [
+        {
+          "id": "core.seal",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

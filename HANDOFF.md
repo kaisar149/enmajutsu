@@ -1,5 +1,15 @@
 # enMajutsu handoff
 
+**Latest: build-prompt stage 3 (data model and registries). Done-when checks pass.**
+- Definitions are JSON packages in `src/model/definitions/`; `src/engine/registry.ts` validates and registers them.
+- `src/engine/project.ts` is the project format (version 1) and migration hook; `src/state/persistence.ts` does autosave and files.
+- A port without a `semantic` accepts any meaning of its port type. No conversion rune ships yet.
+- Changing the format means bumping `PROJECT_VERSION` and adding a `MIGRATIONS` step.
+- Next: stage 4 (headless simulation). Propose the numeric and ordering strategy before coding.
+
+---
+
+
 **Latest: build-prompt stage 2 (circle editor). Done-when check passes.**
 Added: multi-select, groups, rotate/duplicate selection, spacing, line and path tools, shape visibility and order, Anchor and Seal runes (structural ports).
 
@@ -23,7 +33,7 @@ Unzip, `npm install`, `npm test`, `npm run test:e2e`, `npm run dev`. Read CLAUDE
 |---|---|
 | src/model/types.ts | Circle, rune, port, connection, geometry types |
 | src/engine/graph.ts | All editing operations and connection rules |
-| src/engine/registry.ts, runes.ts | Versioned rune registry and the five built-in runes |
+| src/engine/registry.ts, builtins.ts, src/model/definitions | Versioned registries and built-in definitions |
 | src/engine/geometry.ts, templates.ts | Radial maths, snapping, five templates |
 | src/state/store.ts | Selection, undo/redo, toast |
 | src/ui/ | App, SidePanel, Dock, Library, Inspector (editor is in src/render2d) |

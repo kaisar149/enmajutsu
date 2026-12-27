@@ -1,5 +1,5 @@
 import * as graph from '../engine/graph';
-import type { MagicCircle, Shape } from '../model/types';
+import type { MagicCircle, PropertyDefinition, PropertyValue, Shape, Vector3 } from '../model/types';
 import { registry, selectedRunes, useStore } from '../state/store';
 import { Icon } from './icons';
 
@@ -30,6 +30,24 @@ function NumberField({ label, value, min, max, unit, onCommit }: { label: string
   );
 }
 
+/** One editor per storage type; the meaning of the value comes from its definition. */
+function PropertyField({ property: p, value, onCommit }: { property: PropertyDefinition; value: PropertyValue; onCommit: (v: PropertyValue) => void }) {
+  if (p.type === 'number') return <NumberField label={p.name} unit={p.unit} min={p.minimum} max={p.maximum} value={value as number} onCommit={onCommit} />;
+  if (p.type === 'boolean') {
+    return <label className="check"><input type="checkbox" checked={value as boolean} disabled={!p.mutable} onChange={(e) => onCommit(e.target.checked)} />{p.name}</label>;
+  }
+  if (p.type === 'string') {
+    return (
+      <label className="field"><span>{p.name}</span>
+        <input key={value as string} defaultValue={value as string} readOnly={!p.mutable}
+          onBlur={(e) => onCommit(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      </label>
+    );
+  }
+  const v = value as Vector3;
+  return <>{(['x', 'y', 'z'] as const).map((k) => <NumberField key={k} label={`${p.name} ${k.toUpperCase()}`} value={v[k]} onCommit={(n) => onCommit({ ...v, [k]: n })} />)}</>;
+}
+
 const SHAPE_NAMES = { ring: 'Ring', spokes: 'Spokes', polygon: 'Polygon', path: 'Path' } as const;
 const summary = (s: Shape) => (s.kind === 'ring' ? `radius ${s.radius}` : s.kind === 'spokes' ? `${s.count} divisions` : s.kind === 'polygon' ? `${s.sides} sides` : `${s.points.length} points`);
 
@@ -43,8 +61,7 @@ function RunePanel({ circle, id }: { circle: MagicCircle; id: string }) {
       <h2 className="name">{def.name}</h2>
       <p className="hint">{def.description} {rune.id}, definition v{rune.definitionVersion}.</p>
       {def.properties.map((p) => (
-        <NumberField key={`${id}-${p.id}`} label={p.name} unit={p.unit} min={p.minimum} max={p.maximum}
-          value={rune.configuration[p.id] as number}
+        <PropertyField key={`${id}-${p.id}`} property={p} value={rune.configuration[p.id]!}
           onCommit={(v) => edit((c) => graph.configureRune(c, registry, id, p.id, v))} />
       ))}
       <NumberField key={`${id}-x`} label="X" value={rune.position.x} onCommit={(x) => edit((c) => graph.moveRune(c, id, { x, y: rune.position.y }))} />

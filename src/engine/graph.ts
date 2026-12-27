@@ -4,8 +4,9 @@
  */
 import { angleOf, BOUNDS, clamp, polar, round, type Point } from './geometry';
 import { nextId } from './ids';
+import { isStorage } from '../model/schema';
 import type { RuneRegistry } from './registry';
-import type { CircuitConnection, MagicCircle, PortDefinition, RuneInstance, Shape } from '../model/types';
+import type { CircuitConnection, MagicCircle, PortDefinition, PropertyValue, RuneInstance, Shape } from '../model/types';
 
 export interface PortRef { nodeId: string; portId: string }
 export type ConnectResult = { ok: true; circle: MagicCircle } | { ok: false; reason: string };
@@ -54,17 +55,13 @@ export function setRuneEnabled(circle: MagicCircle, id: string, enabled: boolean
   return updateRune(circle, id, (r) => (r.enabled === enabled ? r : { ...r, enabled }));
 }
 
-/** Rejects unknown properties and wrong types; clamps numbers to the declared range. */
-export function configureRune(circle: MagicCircle, registry: RuneRegistry, id: string, propertyId: string, value: number | boolean): MagicCircle {
+/** Rejects unknown properties and wrong storage types; clamps numbers to the declared range. */
+export function configureRune(circle: MagicCircle, registry: RuneRegistry, id: string, propertyId: string, value: PropertyValue): MagicCircle {
   return updateRune(circle, id, (r) => {
     const prop = registry.get(r.definitionId, r.definitionVersion)?.properties.find((p) => p.id === propertyId);
-    if (!prop || !prop.mutable || typeof value !== prop.type) return r;
-    let next = value;
-    if (typeof next === 'number') {
-      if (!Number.isFinite(next)) return r;
-      next = clamp(next, prop.minimum ?? -Infinity, prop.maximum ?? Infinity);
-    }
-    return r.configuration[propertyId] === next ? r : { ...r, configuration: { ...r.configuration, [propertyId]: next } };
+    if (!prop || !prop.mutable || !isStorage(prop.type, value)) return r;
+    const next = typeof value === 'number' ? clamp(value, prop.minimum ?? -Infinity, prop.maximum ?? Infinity) : value;
+    return JSON.stringify(r.configuration[propertyId]) === JSON.stringify(next) ? r : { ...r, configuration: { ...r.configuration, [propertyId]: next } };
   });
 }
 
@@ -107,6 +104,10 @@ export function connectionProblem(circle: MagicCircle, registry: RuneRegistry, s
   if (from.direction !== 'output' || to.direction !== 'input') return 'Connect an output to an input.';
   if (source.nodeId === target.nodeId) return 'A rune cannot connect to itself.';
   if (from.type !== to.type) return `${from.type === 'energy' ? 'An' : 'A'} ${from.type} output cannot feed ${to.type === 'energy' ? 'an' : 'a'} ${to.type} input.`;
+  if (from.semantic && to.semantic && from.semantic !== to.semantic) {
+    const words = (s: string) => s.replace(/-/g, ' ');
+    return `${words(from.semantic)} cannot feed ${words(to.semantic)} without a conversion.`.replace(/^./, (c) => c.toUpperCase());
+  }
   const exists = circle.connections.some(
     (c) => c.sourceNodeId === source.nodeId && c.sourcePortId === source.portId && c.targetNodeId === target.nodeId && c.targetPortId === target.portId,
   );

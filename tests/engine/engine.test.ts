@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { radialPoints, snap, DEFAULT_SNAP } from '../../src/engine/geometry';
 import * as graph from '../../src/engine/graph';
 import { RuneRegistry } from '../../src/engine/registry';
-import { BUILT_IN_RUNES } from '../../src/engine/runes';
+import { createCatalog } from '../../src/engine/builtins';
 import { TEMPLATES, createCircle } from '../../src/engine/templates';
 
-const registry = new RuneRegistry(BUILT_IN_RUNES);
+const registry = createCatalog().runes;
 
 /** Builds the brief's §23 chain: generator, amplifier, reservoir, trigger, output. */
 function chain() {
@@ -44,7 +44,7 @@ describe('templates', () => {
 
 describe('registry', () => {
   it('keeps old versions and refuses to overwrite one', () => {
-    const reg = new RuneRegistry(BUILT_IN_RUNES);
+    const reg = new RuneRegistry(createCatalog().runes.list());
     const v1 = reg.get('core.amplifier')!;
     expect(() => reg.register(v1)).toThrow();
     reg.register({ ...v1, version: 2, name: 'Amplifier II' });

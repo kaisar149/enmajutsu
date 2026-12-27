@@ -4,6 +4,7 @@ import { freeSlot } from '../render2d/layout';
 
 export function Library() {
   const addRune = useStore((s) => s.addRune);
+  useStore((s) => s.catalogRevision);
   const runes = registry.list();
   const categories = [...new Set(runes.map((r) => r.category))];
   return (

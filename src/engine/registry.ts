@@ -1,31 +1,154 @@
-import type { RuneDefinition } from '../model/types';
+/** Versioned definition registries. Old versions stay registered so old circles keep their meaning. */
+import { definitionPackage } from '../model/definitionSchema';
+import { fail, isStorage } from '../model/schema';
+import type {
+  DefinitionPackage, DomainDefinition, OperationDefinition, PropertyDefinition, PropertyUse, Ref, RuneDefinition, RuneSource,
+} from '../model/types';
 
-/** Versioned rune definitions. Old versions stay registered so old circles keep their meaning. */
-export class RuneRegistry {
-  private readonly defs = new Map<string, Map<number, RuneDefinition>>();
+/** JSON with sorted keys, to compare definitions regardless of key order. */
+export const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : v));
 
-  constructor(initial: readonly RuneDefinition[] = []) {
-    for (const def of initial) this.register(def);
-  }
+export class Registry<T extends Ref> {
+  private readonly defs = new Map<string, Map<number, T>>();
+  private readonly kind: string;
 
-  register(def: RuneDefinition): void {
-    const versions = this.defs.get(def.id) ?? new Map<number, RuneDefinition>();
-    if (versions.has(def.version)) throw new Error(`Rune ${def.id}@${def.version} is already registered`);
-    const portIds = new Set(def.ports.map((p) => p.id));
-    if (portIds.size !== def.ports.length) throw new Error(`Rune ${def.id} has duplicate port ids`);
+  constructor(kind: string) { this.kind = kind; }
+
+  register(def: T): void {
+    const versions = this.defs.get(def.id) ?? new Map<number, T>();
+    if (versions.has(def.version)) throw new Error(`${this.kind} ${def.id}@${def.version} is already registered`);
     versions.set(def.version, structuredClone(def));
     this.defs.set(def.id, versions);
   }
 
   /** A specific version, or the latest when none is given. */
-  get(id: string, version?: number): RuneDefinition | undefined {
+  get(id: string, version?: number): T | undefined {
     const versions = this.defs.get(id);
     if (!versions) return undefined;
     return versions.get(version ?? Math.max(...versions.keys()));
   }
 
-  /** Latest version of every rune, in registration order. */
-  list(): RuneDefinition[] {
+  /** Latest version of every definition, in registration order. */
+  list(): T[] {
     return [...this.defs.keys()].map((id) => this.get(id)!);
+  }
+}
+
+export class RuneRegistry extends Registry<RuneDefinition> {
+  constructor(initial: readonly RuneDefinition[] = []) {
+    super('Rune');
+    for (const def of initial) this.register(def);
+  }
+
+  override register(def: RuneDefinition): void {
+    if (new Set(def.ports.map((p) => p.id)).size !== def.ports.length) throw new Error(`Rune ${def.id} has duplicate port ids`);
+    if (new Set(def.properties.map((p) => p.id)).size !== def.properties.length) throw new Error(`Rune ${def.id} has duplicate properties`);
+    super.register(def);
+  }
+}
+
+const KINDS = ['domains', 'properties', 'operations', 'runes'] as const;
+export const emptyPackage = (): DefinitionPackage => ({ domains: [], properties: [], operations: [], runes: [] });
+
+/** The four registries, filled only from definition packages. */
+export class Catalog {
+  domains = new Registry<DomainDefinition>('Domain');
+  properties = new Registry<PropertyDefinition>('Property');
+  operations = new Registry<OperationDefinition>('Operation');
+  runes = new RuneRegistry();
+  private builtIn = emptyPackage();
+  private custom = emptyPackage();
+
+  constructor(builtIns: readonly unknown[] = []) {
+    for (const pack of builtIns) this.add(pack, this.builtIn);
+  }
+
+  /** Validates and registers a package. Either all of it is accepted or none of it is. */
+  load(pack: unknown): void {
+    this.add(pack, this.custom);
+  }
+
+  /** Everything loaded beyond the built-ins, as a project stores it. */
+  customDefinitions(): DefinitionPackage {
+    return structuredClone(this.custom);
+  }
+
+  private add(input: unknown, record: DefinitionPackage): void {
+    definitionPackage(input, '');
+    const pack = structuredClone(input) as DefinitionPackage;
+
+    // Identical redefinitions are skipped; a changed definition needs a new version.
+    const fresh = emptyPackage();
+    for (const kind of KINDS) {
+      const seen = new Map<string, string>(
+        [...this.builtIn[kind], ...this.custom[kind]].map((d) => [`${d.id}@${d.version}`, canonical(d)]),
+      );
+      for (const def of pack[kind]) {
+        const key = `${def.id}@${def.version}`;
+        const existing = seen.get(key);
+        if (existing === undefined) { seen.set(key, canonical(def)); (fresh[kind] as Ref[]).push(def); }
+        else if (existing !== canonical(def)) fail(`${kind} ${key}`, 'differs from the definition already loaded; give it a new version');
+      }
+    }
+
+    this.check(fresh);
+    fresh.domains.forEach((d) => this.domains.register(d));
+    fresh.properties.forEach((d) => this.properties.register(d));
+    fresh.operations.forEach((d) => this.operations.register(d));
+    fresh.runes.forEach((d) => this.runes.register(this.resolve(d, fresh)));
+    for (const kind of KINDS) (record[kind] as Ref[]).push(...fresh[kind]);
+  }
+
+  private property(use: Ref, fresh: DefinitionPackage, where: string): PropertyDefinition {
+    return fresh.properties.find((p) => p.id === use.id && p.version === use.version)
+      ?? this.properties.get(use.id, use.version)
+      ?? fail(where, `unknown property ${use.id}@${use.version}`);
+  }
+
+  private resolve(rune: RuneSource, fresh: DefinitionPackage): RuneDefinition {
+    const properties = rune.properties.map((use: PropertyUse) => {
+      const merged = { ...this.property(use, fresh, `rune ${rune.id}`), ...use };
+      checkDefault(merged, `rune ${rune.id}.${use.id}`);
+      return merged;
+    });
+    return { ...rune, properties };
+  }
+
+  /** Every reference must resolve before anything is registered. */
+  private check(fresh: DefinitionPackage): void {
+    const domainIds = new Set([...this.domains.list(), ...fresh.domains].map((d) => d.id));
+    const operation = (r: Ref) => fresh.operations.some((o) => o.id === r.id && o.version === r.version) || !!this.operations.get(r.id, r.version);
+    const needDomain = (id: string, where: string) => { if (!domainIds.has(id)) fail(where, `unknown domain ${id}`); };
+    const needOperation = (r: Ref, where: string) => { if (!operation(r)) fail(where, `unknown operation ${r.id}@${r.version}`); };
+
+    for (const p of fresh.properties) {
+      needDomain(p.domain, `property ${p.id}`);
+      checkDefault(p, `property ${p.id}`);
+    }
+    for (const o of fresh.operations) {
+      needDomain(o.domain, `operation ${o.id}`);
+      [...o.requiredProperties, ...o.modifiedProperties].forEach((r) => this.property(r, fresh, `operation ${o.id}`));
+    }
+    for (const d of fresh.domains) {
+      d.properties.forEach((r) => this.property(r, fresh, `domain ${d.id}`));
+      d.operations.forEach((r) => needOperation(r, `domain ${d.id}`));
+      d.compatibleDomains.forEach((x) => needDomain(x, `domain ${d.id}`));
+      d.interactions.forEach((x) => needDomain(x.withDomain, `domain ${d.id}`));
+    }
+    const scratch = new RuneRegistry();
+    for (const r of fresh.runes) {
+      r.operations.forEach((o) => needOperation(o, `rune ${r.id}`));
+      scratch.register(this.resolve(r, fresh));
+    }
+  }
+}
+
+function checkDefault(p: PropertyDefinition, where: string): void {
+  if (!isStorage(p.type, p.defaultValue)) fail(where, `default value is not a ${p.type}`);
+  if (typeof p.defaultValue === 'number' && (p.defaultValue < (p.minimum ?? -Infinity) || p.defaultValue > (p.maximum ?? Infinity))) {
+    fail(where, 'default value is outside its range');
   }
 }
