@@ -297,3 +297,16 @@ export function run(plan: Plan, ticks: number, seed = 1): { state: SimState; eve
   }
   return { state, events, records };
 }
+
+/** A hand-fired trigger, for testing: every trigger rune pulses as if its condition had been met. */
+export function testTrigger(plan: Plan, previous: SimState): TickResult {
+  const state = structuredClone(previous);
+  const records: CausalRecord[] = [];
+  for (const node of plan.nodes) {
+    if (node.behaviour?.kind !== 'threshold') continue;
+    const id = state.nextRecord++;
+    records.push({ id, tick: state.tick, runeId: node.id, operationId: node.operationId, action: 'sensed', changes: [], cost: 0, laws: [], constraints: ['test-trigger'], causes: [] });
+    schedule(state.events, { tick: state.tick + 1, priority: 0, seq: state.nextSeq++, item: { type: 'trigger-activated', runeId: node.id, cause: id } });
+  }
+  return { state, events: [], records };
+}

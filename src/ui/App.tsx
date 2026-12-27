@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { groupRunes, rotateRune, rotateRunes, ungroupRunes } from '../engine/graph';
 import { TEMPLATES } from '../engine/templates';
 import { openFile, saveToFile } from '../state/persistence';
@@ -9,9 +9,13 @@ import { Inspector } from './Inspector';
 import { Library } from './Library';
 import { CanvasHint } from './CanvasHint';
 import { Dock } from './Dock';
+import { useClock } from './useClock';
 import { EmptySection, SECTIONS, type Section } from './sections';
 import { SidePanel } from './SidePanel';
 import { usePreference } from './usePreference';
+
+// Three.js is large, so it loads only when a 3D view is first opened.
+const Scene3D = lazy(() => import('../render3d/Scene3D'));
 
 declare global {
   interface Window {
@@ -131,6 +135,8 @@ export function App() {
   const [inspectorPin, setInspectorPin] = usePreference('layout.inspector');
   const [dock, setDock] = usePreference('layout.dock');
   useShortcuts(section === 'Circle');
+  useClock();
+  const [mode, setMode] = useState<'2D' | '3D' | 'Split'>('2D');
   const go = (next: Section) => { setTool('select'); setSection(next); };
 
   const rename = (value: string) => {
@@ -184,13 +190,19 @@ export function App() {
               </div>
             </details>
           </div>
-            <div className="stage">
+            <div className="stage" data-mode={mode}>
+              <div className="pane" hidden={mode === '3D'}>
               <CircleEditor view={view} setView={setView} />
               <CanvasHint />
               <div className="zoom" role="group" aria-label="Zoom">
                 <button className="icon-btn" aria-label="Zoom out" onClick={() => setView((v) => zoomBy(v, 1 / 1.2))}><Icon name="minus" /></button>
                 <button className="icon-btn" aria-label="Zoom in" onClick={() => setView((v) => zoomBy(v, 1.2))}><Icon name="plus" /></button>
                 <button className="icon-btn" aria-label="Fit circle" onClick={() => setView(() => HOME_VIEW)}><Icon name="fit" /></button>
+              </div>
+              </div>
+              {mode !== '2D' && <div className="pane"><Suspense fallback={<p className="hint">Loading 3D…</p>}><Scene3D /></Suspense></div>}
+              <div className="segmented view-mode" role="group" aria-label="View">
+                {(['2D', '3D', 'Split'] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m}</button>)}
               </div>
             </div>
             <Dock open={dock ?? true} onToggle={() => setDock(!(dock ?? true))} />

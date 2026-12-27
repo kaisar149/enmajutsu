@@ -1,5 +1,14 @@
 # enMajutsu handoff
 
+**Latest: build-prompt stage 5 (vertical slice, v0.1).**
+- `src/state/sim.ts` steps the engine; `src/ui/useClock.ts` is the only wall-clock read. A circuit change resets the run; moving runes does not.
+- `src/render3d/Scene3D.tsx` draws releases from `energy-released` events in the log, coloured by element.
+- Test trigger pulses every trigger rune (`testTrigger` in the engine, marked `test-trigger` in records).
+- Causal records are not retained yet (stage 9).
+- Next: stage 6 (laws).
+
+---
+
 **Latest: build-prompt stage 4 (headless simulation). Done-when check passes.** Not yet connected to the UI (stage 5).
 - `src/engine/sim/`: compile (circle to plan), simulate (`step`, `run`), packet, queue, rng.
 - Behaviour is data on operation definitions: emit, amplify, store, threshold, release.

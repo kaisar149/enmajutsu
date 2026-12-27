@@ -3,6 +3,7 @@ import { polar, radialPoints, snap, type Point } from '../engine/geometry';
 import * as graph from '../engine/graph';
 import type { RuneInstance, Shape } from '../model/types';
 import { registry, selectedRunes, useStore } from '../state/store';
+import { useSim } from '../state/sim';
 import { portOffset, portPosition, RUNE_RADIUS } from './layout';
 
 export interface View { x: number; y: number; zoom: number }
@@ -40,6 +41,9 @@ type Drag =
 export function CircleEditor({ view, setView }: { view: View; setView: (update: (v: View) => View) => void }) {
   const { circle, selection, pending, snap: snapping, show, tool } = useStore();
   const { select, edit, choosePort, cancelConnect, addRune, pickRune, selectRunes, setTool } = useStore.getState();
+  const sim = useSim((s) => s.state);
+  // Links with something in transit, and runes holding or producing energy, read from the snapshot.
+  const flowing = new Set(sim.inFlight.map((m) => m.item.link));
   const svg = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [points, setPoints] = useState<Point[]>([]);
@@ -229,6 +233,8 @@ export function CircleEditor({ view, setView }: { view: View; setView: (update: 
             return (
               <g
                 key={link.id}
+                data-flow={flowing.has(link.id) || undefined}
+                style={{ ['--flow' as string]: -(sim.tick % 24) }}
                 className={`link ${link.type}`}
                 role="button"
                 tabIndex={0}
@@ -254,6 +260,7 @@ export function CircleEditor({ view, setView }: { view: View; setView: (update: 
                   tabIndex={0}
                   aria-label={`${def.name} ${rune.id}`}
                   aria-pressed={chosen.includes(rune.id)}
+                  data-active={(sim.nodes[rune.id]?.held.quantity ?? 0) > 0 || circle.connections.some((l) => l.sourceNodeId === rune.id && flowing.has(l.id)) || undefined}
                   data-disabled={!rune.enabled || undefined}
                   onPointerDown={(e) => onRuneDown(e, rune)}
                   onKeyDown={(e) => onRuneKey(e, rune)}
@@ -262,6 +269,7 @@ export function CircleEditor({ view, setView }: { view: View; setView: (update: 
                   <circle className="body" r={RUNE_RADIUS} />
                   <path className="glyph" d={def.glyph} transform={`rotate(${rune.position.rotation}) scale(1.7) translate(-8 -8)`} />
                   <text y={RUNE_RADIUS + 16}>{def.name}</text>
+                  {(sim.nodes[rune.id]?.held.quantity ?? 0) >= 100 && <text className="held" y={-RUNE_RADIUS - 8}>{(sim.nodes[rune.id]!.held.quantity / 1000).toFixed(1)}</text>}
                 </g>
                 {def.ports.map((port) => {
                   const o = portOffset(def, port, rune.position.rotation);
