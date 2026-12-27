@@ -3,6 +3,7 @@
  * Numbered comments follow the pipeline of §11.5.
  */
 import { LIMITS, TICKS_PER_SECOND, UNIT, type Plan, type PlanLink, type PlanNode } from './compile';
+import { applyLaws } from '../laws/law';
 import { byCode, empty, emitted, mergeCauses, mix, split, type EnergyPacket } from './packet';
 import { schedule, type Scheduled } from './queue';
 
@@ -221,9 +222,20 @@ export function step(plan: Plan, previous: SimState): TickResult {
   for (const node of plan.nodes) {
     const s = state.nodes[node.id]!;
     if (node.behaviour?.kind !== 'release' || !s.held.quantity) continue;
-    const { quantity, composition, intensity, causes } = s.held;
+    const { composition, causes } = s.held;
+    const result = applyLaws(plan.laws ?? [], s.held, composition);
+    const { intensity, quantity } = result.v;
+    state.ledger.cost += s.held.quantity - quantity;
+    if (result.failed) {
+      state.ledger.dissipated += quantity;
+      const lost = record(node, 'dissipated', { causes, cost: s.held.quantity, laws: result.applied, constraints: [result.failed] });
+      if (s.open) emit(node, 'stability-failure', [lost]);
+      s.held = empty();
+      s.open = false;
+      continue;
+    }
     state.ledger.released += quantity;
-    const cause = record(node, 'released', { causes, cost: quantity, changes: [{ property: 'quantity', from: quantity, to: 0 }] });
+    const cause = record(node, 'released', { causes, cost: quantity, laws: result.applied, changes: [{ property: 'quantity', from: quantity, to: 0 }] });
     if (s.open) emit(node, 'energy-released', [cause], { quantity, composition, intensity });
     s.held = empty();
     s.open = false;

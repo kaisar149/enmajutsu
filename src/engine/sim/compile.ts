@@ -1,6 +1,7 @@
 /** Turns a circle into the fixed plan the simulation runs. Ordering never depends on edit history. */
 import type { Behaviour, MagicCircle } from '../../model/types';
 import type { Catalog } from '../registry';
+import type { Law } from '../laws/law';
 import { byCode } from './packet';
 
 export const TICKS_PER_SECOND = 60;
@@ -24,7 +25,7 @@ export interface PlanLink {
   /** Ticks in transit. At least one, so no loop can run within a single tick. */
   ticks: number;
 }
-export interface Plan { nodes: PlanNode[]; links: PlanLink[] }
+export interface Plan { nodes: PlanNode[]; links: PlanLink[]; laws?: Law[] }
 
 export const LIMITS = { nodes: 500, links: 2000, inFlight: 20000, eventsPerTick: 1000, delayTicks: 3600, intensity: 1e12 } as const;
 

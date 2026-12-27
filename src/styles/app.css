@@ -115,3 +115,9 @@
 .scene canvas { cursor: grab; }
 .scene:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
 .fit-3d { position: absolute; right: 8px; top: 8px; background: var(--surface-raised); }
+.laws { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 980px); }
+.laws .list { display: flex; flex-direction: column; gap: 4px; padding: 12px; overflow: auto; border-right: 1px solid var(--line); }
+.laws .list [aria-current] { outline: 1px solid var(--accent); }
+.laws .list .slot { border: 2px dotted var(--line); background: none; color: inherit; padding: 6px; }
+.laws main { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: auto; }
+.laws textarea { flex: 1; min-height: 200px; resize: none; background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }

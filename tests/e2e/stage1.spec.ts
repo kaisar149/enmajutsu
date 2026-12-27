@@ -16,7 +16,7 @@ for (const [width, height] of [[900, 520], [1280, 820]] as const) {
       await page.screenshot({ path: `test-results-${theme}-${width}.png` });
       for (const s of ['Domains', 'Laws', 'Lab', 'Archive', 'World']) {
         await page.getByRole('navigation').getByRole('button', { name: s }).press('Enter');
-        await expect(page.getByRole('button', { name: 'Open the circle' })).toBeVisible();
+        await expect(s === 'Laws' ? page.getByRole('textbox', { name: 'Law text' }) : page.getByRole('button', { name: 'Open the circle' })).toBeVisible();
         await noPageScroll(page, width, height);
       }
       await page.getByRole('button', { name: 'Open the circle' }).press('Enter');

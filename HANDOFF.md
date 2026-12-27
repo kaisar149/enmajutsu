@@ -1,5 +1,12 @@
 # enMajutsu handoff
 
+**Latest: stage 6 (laws), core only.** `src/engine/laws/law.ts`, applied at release. Laws and profile live in localStorage.
+Missing: project-file storage and migration, OR/NOT, properties beyond intensity/stability, events and delays, per-domain targeting, e2e for the law done-when.
+
+---
+
+# enMajutsu handoff
+
 **Latest: build-prompt stage 5 (vertical slice, v0.1).**
 - `src/state/sim.ts` steps the engine; `src/ui/useClock.ts` is the only wall-clock read. A circuit change resets the run; moving runes does not.
 - `src/render3d/Scene3D.tsx` draws releases from `energy-released` events in the log, coloured by element.

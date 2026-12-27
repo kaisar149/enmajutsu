@@ -2,13 +2,20 @@
 import { create } from 'zustand';
 import { compile, TICKS_PER_SECOND, type Plan } from '../engine/sim/compile';
 import { createState, step, testTrigger, type SimEvent, type SimState } from '../engine/sim/simulate';
+import { conflicts, parseLaw } from '../engine/laws/law';
+import { useLaws } from './laws';
 import { catalog, useStore } from './store';
 
 const LOG_LIMIT = 200;
 export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 
 const planNow = (): { plan: Plan; error: string | null } => {
-  try { return { plan: compile(useStore.getState().circle, catalog), error: null }; }
+  try { const entries = useLaws.getState().entries.filter((e) => e.on);
+    const laws = entries.map((e) => parseLaw(e.text));
+    const clash = conflicts(laws)[0];
+    if (clash) throw new Error(clash);
+    return { plan: { ...compile(useStore.getState().circle, catalog), laws }, error: null };
+  }
   catch (e) { return { plan: { nodes: [], links: [] }, error: (e as Error).message }; }
 };
 
@@ -61,6 +68,11 @@ export const useSim = create<Sim>()((set, get) => ({
 // A run belongs to one circuit. Moving runes or drawing geometry keeps it; changing the circuit resets it.
 useStore.subscribe((next, previous) => {
   if (next.circle === previous.circle && next.catalogRevision === previous.catalogRevision) return;
+  const { plan, error } = planNow();
+  if (error !== useSim.getState().error || JSON.stringify(plan) !== JSON.stringify(useSim.getState().plan)) useSim.getState().reset();
+});
+
+useLaws.subscribe(() => {
   const { plan, error } = planNow();
   if (error !== useSim.getState().error || JSON.stringify(plan) !== JSON.stringify(useSim.getState().plan)) useSim.getState().reset();
 });
