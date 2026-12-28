@@ -1,0 +1,6 @@
+[
+  "LAW: Local time\nSCOPE: domain temporal\nTHEN: time = 1 + intensity",
+  "LAW: Living growth\nSCOPE: domain biological\nTHEN: growth = intensity",
+  "LAW: Quickened growth\nSCOPE: interaction biological temporal\nTHEN: growth *= time",
+  "LAW: Steam\nWHEN: element = fire AND element = water\nTHEN: make steam"
+]

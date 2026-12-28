@@ -1,6 +1,14 @@
 # enMajutsu handoff
 
-**Latest: stage 6b.** Project version 2 stores laws and profile (migration from 1). `SCOPE: domain x` and `interaction x y` match domains of the releasing rune and everything feeding it.
+**Latest: stage 7c.** Law properties come from the property registry (`laws/vocab.ts`); leak and distortion have simulation tests.
+
+**Stage 7b.** `engine/compat.ts` and the Domains tab report compatibility; releases leak (moderate) or distort (low).
+Missing: simulation tests for leak and distortion, e2e for steam and growth.
+
+**Stage 7.** `definitions/domains.json` and `laws.json` add domains, generators, time, growth and steam.
+Missing: compatibility report, leakage and distortion outcomes, e2e for new domains.
+
+**Stage 6b.** Project version 2 stores laws and profile (migration from 1). `SCOPE: domain x` and `interaction x y` match domains of the releasing rune and everything feeding it.
 
 ---
 

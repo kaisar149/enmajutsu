@@ -3,6 +3,7 @@ import { definitionPackage, ref } from '../model/definitionSchema';
 import { bool, fail, id, isRecord, isStorage, list, num, object, oneOf, text, version, SchemaError, type Check } from '../model/schema';
 import type { DefinitionPackage, MagicCircle, Ref } from '../model/types';
 import { parseLaw } from './laws/law';
+import { lawVocabulary } from './laws/vocab';
 import { BOUNDS } from './geometry';
 import { connectionProblem } from './graph';
 import type { Catalog } from './registry';
@@ -143,7 +144,7 @@ export const serialiseProject = (p: Project): string => `${JSON.stringify(p, nul
 export type LoadResult = { ok: true; project: Project } | { ok: false; reason: string };
 
 // A half-written law may be saved switched off; an enabled one must parse.
-const parseLawSafely = (l: { text: string; on: boolean }) => { if (l.on) parseLaw(l.text); };
+const parseLawSafely = (catalog: Catalog) => (l: { text: string; on: boolean }) => { if (l.on) parseLaw(l.text, lawVocabulary(catalog)); };
 
 /**
  * Reads a project file and registers its definitions in `catalog`. Pass a scratch catalog to
@@ -158,7 +159,7 @@ export function loadProject(source: string, catalog: Catalog): LoadResult {
     for (const kind of ['domains', 'properties', 'operations', 'runes'] as const) {
       for (const u of p.uses[kind]) if (!catalog[kind].get(u.id, u.version)) fail('uses', `needs ${kind} ${u.id}@${u.version}, which is not available`);
     }
-    p.laws.forEach(parseLawSafely);
+    p.laws.forEach(parseLawSafely(catalog));
     p.circles.forEach((c) => checkCircle(c, catalog));
     return { ok: true, project: p };
   } catch (e) {

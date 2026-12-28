@@ -10,6 +10,7 @@ import { Library } from './Library';
 import { CanvasHint } from './CanvasHint';
 import { Dock } from './Dock';
 import { useClock } from './useClock';
+import { Domains } from './Domains';
 import { Laws } from './Laws';
 import { EmptySection, SECTIONS, type Section } from './sections';
 import { SidePanel } from './SidePanel';
@@ -148,7 +149,7 @@ export function App() {
   return (
     <div className="app">
       <header className="menubar"><span className="brand">enMajutsu</span><FileActions /><span className="spacer" /><Appearance /></header>
-      {section === 'Laws' ? <Laws /> : section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
+      {section === 'Domains' ? <Domains /> : section === 'Laws' ? <Laws /> : section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
         <div className="workspace">
           <SidePanel side="left" label="Rune library" pinned={libraryPin ?? wide} onPin={setLibraryPin}><Library /></SidePanel>
           <main className="centre">

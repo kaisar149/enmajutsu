@@ -42,7 +42,7 @@ export function Dock({ open, onToggle }: { open: boolean; onToggle: () => void }
           <div key={e.cause} className="event">
             <span>{(e.tick / TICKS_PER_SECOND).toFixed(2)} s</span>
             <span>{e.type}</span>
-            <span>{name(e)}{e.quantity !== undefined && `, ${amount(e.quantity)} E`}</span>
+            <span>{name(e)}{e.quantity !== undefined && `, ${amount(e.quantity)} E`}{e.note && `, ${e.note}`}</span>
           </div>
         ))}
       </div>

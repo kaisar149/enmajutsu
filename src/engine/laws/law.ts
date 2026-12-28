@@ -1,14 +1,17 @@
 /** Declarative laws: text to a checked tree, run by a bounded interpreter. Values are thousandths. */
 export const PROPS = ['intensity', 'stability', 'quantity'] as const;
-type Prop = (typeof PROPS)[number];
+/** The core three, plus any property the registries declare. */
+type Prop = string;
+type Vocab = Record<string, number>;
 type Expr = number | Prop | { op: string; a: Expr; b: Expr };
 type Cond = { element: string } | { left: Expr; op: string; right: Expr };
-export interface Law { name: string; scope: number; domains: string[]; priority: number; when: Cond[]; then: { prop: Prop; op: string; value: Expr }[]; cost: Expr; limit: { prop: Prop; op: string; value: Expr }[] }
-export type Values = Record<Prop, number>;
+export interface Law { name: string; scope: number; domains: string[]; priority: number; when: Cond[]; vocab: Vocab; then: { prop: Prop; op: string; value: Expr }[]; make: string; cost: Expr; limit: { prop: Prop; op: string; value: Expr }[] }
+export type Values = Record<(typeof PROPS)[number], number>;
+interface Bag extends Values { [property: string]: number }
 const SCOPES = ['world', 'domain', 'interaction'];
-const isProp = (s: string): s is Prop => (PROPS as readonly string[]).includes(s);
+const isProp = (s: string, vocab: Vocab) => (PROPS as readonly string[]).includes(s) || Object.hasOwn(vocab, s);
 
-function expr(text: string, fail: () => never): Expr {
+function expr(text: string, vocab: Vocab, fail: () => never): Expr {
   const t = text.match(/\d+(\.\d+)?|[a-z_]+|\S/g) ?? [];
   if (t.length > 40) fail();
   let i = 0;
@@ -16,7 +19,7 @@ function expr(text: string, fail: () => never): Expr {
     const x = t[i++] ?? fail();
     if (x === '(') { const e = sum(); if (t[i++] !== ')') fail(); return e; }
     if (/^\d/.test(x)) return Math.round(Number(x) * 1000);
-    return isProp(x) ? x : fail();
+    return isProp(x, vocab) ? x : fail();
   };
   const chain = (next: () => Expr, ops: string) => (): Expr => {
     let a = next();
@@ -28,8 +31,8 @@ function expr(text: string, fail: () => never): Expr {
   return i === t.length ? result : fail();
 }
 
-export function parseLaw(source: string): Law {
-  const law: Law = { name: '', scope: 0, domains: [], priority: 0, when: [], then: [], cost: 0, limit: [] };
+export function parseLaw(source: string, vocab: Vocab = {}): Law {
+  const law: Law = { name: '', scope: 0, domains: [], vocab, priority: 0, when: [], then: [], make: '', cost: 0, limit: [] };
   let section = '';
   source.split('\n').forEach((raw, n) => {
     const fail = (why = 'cannot read this'): never => { throw new Error(`Line ${n + 1}: ${why} ("${raw.trim()}")`); };
@@ -48,17 +51,19 @@ export function parseLaw(source: string): Law {
       const el = /^element\s*=\s*([a-z_]+)$/.exec(part);
       const cmp = /^(.+?)(<=|>=|<|>|=)(.+)$/.exec(part);
       if (el) law.when.push({ element: el[1]! });
-      else if (cmp) law.when.push({ left: expr(cmp[1]!, fail), op: cmp[2]!, right: expr(cmp[3]!, fail) });
+      else if (cmp) law.when.push({ left: expr(cmp[1]!, vocab, fail), op: cmp[2]!, right: expr(cmp[3]!, vocab, fail) });
       else fail();
     } else if (section === 'THEN' || section === 'LIMIT') {
+      const made = section === 'THEN' && /^make\s+([a-z_]+)$/.exec(line);
+      if (made) { law.make = made[1]!; return; }
       const m = (section === 'THEN' ? /^([a-z_]+)\s*(\*=|\+=|-=|=)(.+)$/ : /^([a-z_]+)\s*(<=|>=)(.+)$/).exec(line) ?? fail();
       const prop = m[1]!;
-      if (!isProp(prop) || prop === 'quantity') fail('only intensity and stability can be changed');
-      (section === 'THEN' ? law.then : law.limit).push({ prop: prop as Prop, op: m[2]!, value: expr(m[3]!, fail) });
-    } else if (section === 'COST') law.cost = expr((/^energy\s*=(.+)$/.exec(line) ?? fail('write energy = …'))[1]!, fail);
+      if (!isProp(prop, vocab) || prop === 'quantity') fail('only intensity and stability can be changed');
+      (section === 'THEN' ? law.then : law.limit).push({ prop, op: m[2]!, value: expr(m[3]!, vocab, fail) });
+    } else if (section === 'COST') law.cost = expr((/^energy\s*=(.+)$/.exec(line) ?? fail('write energy = …'))[1]!, vocab, fail);
     else fail('start with LAW:');
   });
-  if (!law.name || !law.then.length && !law.limit.length) throw new Error('A law needs LAW: and a THEN: or LIMIT: line.');
+  if (!law.name || !law.then.length && !law.limit.length && !law.make) throw new Error('A law needs LAW: and a THEN: or LIMIT: line.');
   return law;
 }
 
@@ -75,9 +80,9 @@ export function conflicts(laws: Law[]): string[] {
   return out;
 }
 
-const run = (e: Expr, v: Values): number => {
+const run = (e: Expr, v: Record<Prop, number>): number => {
   if (typeof e === 'number') return e;
-  if (typeof e === 'string') return v[e];
+  if (typeof e === 'string') return v[e]!;
   const a = run(e.a, v), b = run(e.b, v);
   const r = e.op === '+' ? a + b : e.op === '-' ? a - b : e.op === '*' ? (a * b) / 1000 : b ? (a * 1000) / b : 0;
   return Math.max(-1e12, Math.min(1e12, Math.floor(r)));
@@ -86,19 +91,22 @@ const test = (a: number, op: string, b: number) => (op === '<' ? a < b : op === 
 const clamp = (p: Prop, x: number) => Math.max(0, Math.min(p === 'stability' ? 1000 : 1e12, x));
 
 export function applyLaws(laws: Law[], input: Values, composition: Record<string, number>, present: readonly string[] = []) {
-  const v = { ...input }, applied: string[] = [];
+  // Declared properties start at their defaults for each release; the clock never changes.
+  const defaults: Vocab = Object.assign({}, ...laws.map((l) => l.vocab));
+  const v = { ...defaults, ...input } as Bag, made: string[] = [], applied: string[] = [];
   for (const law of orderLaws(laws)) {
     if (!law.domains.every((d) => present.includes(d))) continue;
     if (!law.when.every((c) => ('element' in c ? (composition[c.element] ?? 0) > 0 : test(run(c.left, v), c.op, run(c.right, v))))) continue;
     for (const e of law.then) {
       const x = run(e.value, v);
-      v[e.prop] = clamp(e.prop, e.op === '=' ? x : e.op === '+=' ? v[e.prop] + x : e.op === '-=' ? v[e.prop] - x : Math.floor((v[e.prop] * x) / 1000));
+      v[e.prop] = clamp(e.prop, e.op === '=' ? x : e.op === '+=' ? v[e.prop]! + x : e.op === '-=' ? v[e.prop]! - x : Math.floor((v[e.prop]! * x) / 1000));
     }
-    for (const l of law.limit) v[l.prop] = clamp(l.prop, (l.op === '<=' ? Math.min : Math.max)(v[l.prop], run(l.value, v)));
+    for (const l of law.limit) v[l.prop] = clamp(l.prop, (l.op === '<=' ? Math.min : Math.max)(v[l.prop]!, run(l.value, v)));
+    if (law.make) made.push(law.make);
     const cost = Math.max(0, run(law.cost, v));
     applied.push(law.name);
-    if (cost > v.quantity) return { v, applied, failed: 'cost' };
+    if (cost > v.quantity) return { v, applied, made, failed: 'cost' };
     v.quantity -= cost;
   }
-  return { v, applied, failed: applied.length && v.stability < 250 ? 'unstable' : '' };
+  return { v, applied, made, failed: applied.length && v.stability < 250 ? 'unstable' : '' };
 }

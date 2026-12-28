@@ -11,7 +11,9 @@ export type StabilityLevel = 'high' | 'moderate' | 'low' | 'critical';
 export const stabilityLevel = (s: number): StabilityLevel => (s >= 750 ? 'high' : s >= 500 ? 'moderate' : s >= 250 ? 'low' : 'critical');
 
 export type EventType = 'threshold-reached' | 'trigger-activated' | 'energy-released' | 'overload' | 'stability-failure' | 'limit-exceeded';
-export interface SimEvent { tick: number; type: EventType; runeId: string; quantity?: number; composition?: Record<string, number>; intensity?: number; cause: number }
+export interface SimEvent {
+  /** What the laws produced. */
+  note?: string; tick: number; type: EventType; runeId: string; quantity?: number; composition?: Record<string, number>; intensity?: number; cause: number }
 
 export interface CausalRecord {
   id: number;
@@ -224,8 +226,13 @@ export function step(plan: Plan, previous: SimState): TickResult {
     if (node.behaviour?.kind !== 'release' || !s.held.quantity) continue;
     const { composition, causes } = s.held;
     const result = applyLaws(plan.laws ?? [], s.held, composition, node.domains);
-    const { intensity, quantity } = result.v;
-    state.ledger.cost += s.held.quantity - quantity;
+    const level = stabilityLevel(result.v.stability);
+    // Moderate stability leaks a tenth; low stability halves the intensity.
+    const leak = level === 'moderate' && !result.failed ? Math.floor(result.v.quantity / 10) : 0;
+    const distorted = level === 'low' && !result.failed;
+    const quantity = result.v.quantity - leak;
+    const intensity = distorted ? Math.floor(result.v.intensity / 2) : result.v.intensity;
+    state.ledger.cost += s.held.quantity - result.v.quantity;
     if (result.failed) {
       state.ledger.dissipated += quantity;
       const lost = record(node, 'dissipated', { causes, cost: s.held.quantity, laws: result.applied, constraints: [result.failed] });
@@ -235,8 +242,14 @@ export function step(plan: Plan, previous: SimState): TickResult {
       continue;
     }
     state.ledger.released += quantity;
+    if (leak) {
+      state.ledger.dissipated += leak;
+      record(node, 'dissipated', { causes, cost: leak, constraints: ['leakage'] });
+    }
+    const note = [...(leak ? [`leaked ${leak / 1000} E`] : []), ...(distorted ? ['distorted'] : []), ...result.made.map((m) => `made ${m}`), ...Object.entries(Object.assign({}, ...(plan.laws ?? []).map((l) => l.vocab)) as Record<string, number>)
+      .filter(([id, start]) => result.v[id as 'intensity'] !== start).map(([id]) => `${id} ${result.v[id as 'intensity'] / 1000}`)].join(', ');
     const cause = record(node, 'released', { causes, cost: quantity, laws: result.applied, changes: [{ property: 'quantity', from: quantity, to: 0 }] });
-    if (s.open) emit(node, 'energy-released', [cause], { quantity, composition, intensity });
+    if (s.open) emit(node, 'energy-released', [cause], { quantity, composition, intensity, note });
     s.held = empty();
     s.open = false;
   }

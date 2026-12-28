@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { conflicts, parseLaw } from '../engine/laws/law';
 import { PROFILES, useLaws } from '../state/laws';
+import { catalog } from '../state/store';
+import { lawVocabulary } from '../engine/laws/vocab';
 
-const check = (text: string) => { try { return { law: parseLaw(text), error: '' }; } catch (e) { return { law: null, error: (e as Error).message }; } };
+const check = (text: string) => { try { return { law: parseLaw(text, lawVocabulary(catalog)), error: '' }; } catch (e) { return { law: null, error: (e as Error).message }; } };
 
 export function Laws() {
   const { profile, entries, setProfile, put } = useLaws();

@@ -1,0 +1,482 @@
+{
+  "domains": [
+    {
+      "id": "temporal",
+      "version": 1,
+      "name": "Temporal",
+      "description": "Basic temporal magic.",
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        },
+        {
+          "id": "time",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "temporal.emit-time",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [
+        "energy"
+      ],
+      "interactions": [],
+      "tags": [
+        "foundational"
+      ],
+      "author": "enMajutsu"
+    },
+    {
+      "id": "biological",
+      "version": 1,
+      "name": "Biological",
+      "description": "Basic biological magic.",
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        },
+        {
+          "id": "growth",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "biological.emit-life",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [
+        "energy"
+      ],
+      "interactions": [],
+      "tags": [
+        "foundational"
+      ],
+      "author": "enMajutsu"
+    },
+    {
+      "id": "physical",
+      "version": 1,
+      "name": "Physical",
+      "description": "Basic physical magic.",
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "physical.emit-stone",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [
+        "energy"
+      ],
+      "interactions": [],
+      "tags": [
+        "foundational"
+      ],
+      "author": "enMajutsu"
+    },
+    {
+      "id": "spatial",
+      "version": 1,
+      "name": "Spatial",
+      "description": "Basic spatial magic.",
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "operations": [
+        {
+          "id": "spatial.emit-space",
+          "version": 1
+        }
+      ],
+      "laws": [],
+      "compatibleDomains": [
+        "energy"
+      ],
+      "interactions": [],
+      "tags": [
+        "foundational"
+      ],
+      "author": "enMajutsu"
+    }
+  ],
+  "properties": [
+    {
+      "id": "time",
+      "version": 1,
+      "name": "Local time rate",
+      "type": "number",
+      "semantic": "time-rate",
+      "domain": "temporal",
+      "defaultValue": 1,
+      "minimum": 0,
+      "maximum": 1000000,
+      "mutable": true,
+      "description": "Time rate where the release happens; 1 is normal."
+    },
+    {
+      "id": "growth",
+      "version": 1,
+      "name": "Growth",
+      "type": "number",
+      "semantic": "growth",
+      "domain": "biological",
+      "defaultValue": 0,
+      "minimum": 0,
+      "maximum": 1000000,
+      "mutable": true,
+      "description": "Growth produced by a release."
+    }
+  ],
+  "operations": [
+    {
+      "id": "elemental.emit-water",
+      "version": 1,
+      "name": "Emit water",
+      "domain": "elemental",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "water"
+          ]
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "emit",
+        "rate": "output-rate"
+      }
+    },
+    {
+      "id": "temporal.emit-time",
+      "version": 1,
+      "name": "Emit time",
+      "domain": "temporal",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "time"
+          ]
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "emit",
+        "rate": "output-rate"
+      }
+    },
+    {
+      "id": "biological.emit-life",
+      "version": 1,
+      "name": "Emit life",
+      "domain": "biological",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "life"
+          ]
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "emit",
+        "rate": "output-rate"
+      }
+    },
+    {
+      "id": "physical.emit-stone",
+      "version": 1,
+      "name": "Emit stone",
+      "domain": "physical",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "stone"
+          ]
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "emit",
+        "rate": "output-rate"
+      }
+    },
+    {
+      "id": "spatial.emit-space",
+      "version": 1,
+      "name": "Emit space",
+      "domain": "spatial",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "space"
+          ]
+        }
+      ],
+      "requiredProperties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "modifiedProperties": [],
+      "executionMode": "continuous",
+      "operationType": "transformation",
+      "behaviour": {
+        "kind": "emit",
+        "rate": "output-rate"
+      }
+    }
+  ],
+  "runes": [
+    {
+      "id": "core.water-generator",
+      "version": 1,
+      "name": "Water generator",
+      "category": "Sources",
+      "description": "Produces water energy.",
+      "colour": "#6fa8dc",
+      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "ports": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "water"
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "elemental.emit-water",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.time-generator",
+      "version": 1,
+      "name": "Time generator",
+      "category": "Sources",
+      "description": "Produces time energy.",
+      "colour": "#b69ae0",
+      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "ports": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "time"
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "temporal.emit-time",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.life-generator",
+      "version": 1,
+      "name": "Life generator",
+      "category": "Sources",
+      "description": "Produces life energy.",
+      "colour": "#8fc98a",
+      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "ports": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "life"
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "biological.emit-life",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.stone-generator",
+      "version": 1,
+      "name": "Stone generator",
+      "category": "Sources",
+      "description": "Produces stone energy.",
+      "colour": "#b8a58a",
+      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "ports": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "stone"
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "physical.emit-stone",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "core.space-generator",
+      "version": 1,
+      "name": "Space generator",
+      "category": "Sources",
+      "description": "Produces space energy.",
+      "colour": "#7fc7c4",
+      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "ports": [
+        {
+          "id": "out",
+          "name": "Energy out",
+          "type": "energy",
+          "direction": "output",
+          "acceptedElements": [
+            "space"
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "id": "output-rate",
+          "version": 1
+        }
+      ],
+      "execution": {
+        "continuous": true
+      },
+      "operations": [
+        {
+          "id": "spatial.emit-space",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

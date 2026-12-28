@@ -2,7 +2,9 @@
 import { create } from 'zustand';
 import { compile, TICKS_PER_SECOND, type Plan } from '../engine/sim/compile';
 import { createState, step, testTrigger, type SimEvent, type SimState } from '../engine/sim/simulate';
+import domainLaws from '../model/definitions/laws.json';
 import { conflicts, parseLaw } from '../engine/laws/law';
+import { lawVocabulary } from '../engine/laws/vocab';
 import { useLaws } from './laws';
 import { catalog, useStore } from './store';
 
@@ -11,7 +13,8 @@ export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 
 const planNow = (): { plan: Plan; error: string | null } => {
   try { const entries = useLaws.getState().entries.filter((e) => e.on);
-    const laws = entries.map((e) => parseLaw(e.text));
+    // Domain laws always hold; the person's laws add to them.
+    const laws = [...domainLaws, ...entries.map((e) => e.text)].map((t) => parseLaw(t, lawVocabulary(catalog)));
     const clash = conflicts(laws)[0];
     if (clash) throw new Error(clash);
     return { plan: { ...compile(useStore.getState().circle, catalog), laws }, error: null };
