@@ -11,4 +11,3 @@ it('temporal acceleration speeds growth through a law', () => {
   expect(applyLaws(laws, v, {}, ['biological']).v.growth).toBe(1000);
   expect(applyLaws(laws, v, {}, ['biological', 'temporal']).v.growth).toBe(2000);
 });
-it('fire and water make steam', () => expect(applyLaws(laws, v, { fire: 1, water: 1 }).made).toEqual(['steam']));

@@ -2,6 +2,8 @@
  * The headless simulation (brief §11). `step` is pure: it reads one state and returns the next.
  * Numbered comments follow the pipeline of §11.5.
  */
+import { advance, apply, createWorld, type World } from '../world';
+import { react, type Outcome } from '../interaction';
 import { evaluate, runProgram } from './program';
 import { LIMITS, TICKS_PER_SECOND, type Plan, type PlanLink, type PlanNode } from './compile';
 import { applyLaws } from '../laws/law';
@@ -61,8 +63,8 @@ export interface SimState {
   inFlight: Scheduled<Message>[];
   events: Scheduled<Pending>[];
   linkCarry: Record<string, number>;
-  /** Property values by owner: `world`, or `region:`/`entity:` and the releasing rune. */
-  owned: Record<string, Record<string, number>>;
+  world: World;
+  reactions: (Outcome & { tick: number; node: string })[];
   ledger: Ledger;
   halted: boolean;
 }
@@ -73,7 +75,7 @@ export function createState(plan: Plan, seed = 1): SimState {
   const nodes: Record<string, NodeState> = {};
   for (const n of plan.nodes) nodes[n.id] = { held: empty(), inputs: {}, carry: 0, open: false, above: false, overloaded: false, failed: false };
   return {
-    tick: 0, seed, rng: seed >>> 0, nextRecord: 1, nextSeq: 1, nodes, inFlight: [], events: [], linkCarry: {}, owned: {},
+    tick: 0, seed, rng: seed >>> 0, nextRecord: 1, nextSeq: 1, nodes, inFlight: [], events: [], linkCarry: {}, world: createWorld(), reactions: [],
     ledger: { produced: 0, released: 0, cost: 0, overflow: 0, dissipated: 0 }, halted: false,
   };
 }
@@ -88,6 +90,8 @@ export function step(plan: Plan, previous: SimState): TickResult {
   // 1. A private copy of the last committed state; `previous` is never touched.
   const state = structuredClone(previous);
   const tick = ++state.tick;
+  // Local clocks move first, so a rate changed this tick counts from the next one.
+  advance(state.world, tick);
   const events: SimEvent[] = [];
   const records: CausalRecord[] = [];
   const byId = new Map(plan.nodes.map((n) => [n.id, n]));
@@ -219,6 +223,13 @@ export function step(plan: Plan, previous: SimState): TickResult {
   for (const node of plan.nodes) {
     const s = state.nodes[node.id]!;
     if (!node.behaviour?.discharge || !s.held.quantity) continue;
+    const reaction = react(plan.reactions ?? [], s.held);
+    if (reaction.outcomes.length) {
+      state.reactions.push(...reaction.outcomes.map((o) => ({ ...o, tick: state.tick, node: node.id })));
+      state.ledger.cost += reaction.consumed;
+      record(node, 'transformed', { causes: s.held.causes, cost: reaction.consumed, constraints: reaction.outcomes.map((o) => `${o.id}: ${o.status} ${o.reason}`.trim()) });
+      s.held = reaction.packet;
+    }
     const { composition, causes } = s.held;
     const result = applyLaws(plan.laws ?? [], s.held, composition, node.domains);
     const level = stabilityLevel(result.v.stability);
@@ -237,18 +248,12 @@ export function step(plan: Plan, previous: SimState): TickResult {
       continue;
     }
     state.ledger.released += quantity;
-    for (const [property, scope] of Object.entries(plan.scopes ?? {})) {
-      const value = result.v[property as 'intensity'] as number | undefined;
-      if (value === undefined) continue;
-      const bag = (state.owned[scope === 'world' ? 'world' : `${scope}:${node.id}`] ??= {});
-      // What happens to an entity adds up; a region or the world takes the latest condition.
-      bag[property] = scope === 'entity' ? (bag[property] ?? 0) + value : value;
-    }
+    apply(state.world, 'entity-1', plan.scopes ?? {}, result.v as Partial<Record<string, number>>);
     if (leak) {
       state.ledger.dissipated += leak;
       record(node, 'dissipated', { causes, cost: leak, constraints: ['leakage'] });
     }
-    const note = [...(leak ? [`leaked ${leak / 1000} E`] : []), ...(distorted ? ['distorted'] : []), ...result.made.map((m) => `made ${m}`), ...Object.entries(Object.assign({}, ...(plan.laws ?? []).map((l) => l.vocab)) as Record<string, number>)
+    const note = [...(leak ? [`leaked ${leak / 1000} E`] : []), ...(distorted ? ['distorted'] : []), ...reaction.outcomes.filter((o) => o.status === 'applied').map((o) => `made ${plan.reactions!.find((r) => r.id === o.id)!.product}`), ...result.made.map((m) => `made ${m}`), ...Object.entries(Object.assign({}, ...(plan.laws ?? []).map((l) => l.vocab)) as Record<string, number>)
       .filter(([id, start]) => result.v[id as 'intensity'] !== start).map(([id]) => `${id} ${result.v[id as 'intensity'] / 1000}`)].join(', ');
     const cause = record(node, 'released', { causes, cost: quantity, laws: result.applied, changes: [{ property: 'quantity', from: quantity, to: 0 }] });
     if (s.open) emit(node, 'energy-released', [cause], { quantity, composition, intensity, note });

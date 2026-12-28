@@ -29,10 +29,11 @@ function release(...sources: string[]) {
 }
 
 describe('stage 7 full pipeline', () => {
-  it('fire and water release with a steam note; the energy stays fire and water', () => {
-    const { event, ledger } = release('fire', 'water');
+  it('fire and water react into steam energy, traceably', () => {
+    const { event, ledger, state } = release('fire', 'water');
+    expect(state.reactions[0]).toMatchObject({ id: 'core.steam', status: 'applied' });
     expect(event.note).toBe('made steam');
-    expect(Object.keys(event.composition!).sort()).toEqual(['fire', 'water']);
+    expect(Object.keys(event.composition!).sort()).toContain('steam');
     expect(ledger.released).toBeGreaterThan(0);
   });
   it.each([[['life'], 'growth 1'], [['life', 'time'], 'time 2, growth 2']] as const)('%j gives %s', (sources, note) => {
@@ -44,8 +45,11 @@ describe('stage 7 full pipeline', () => {
 describe('property ownership', () => {
   it('keeps growth on an entity and time rate on a region', () => {
     const { state } = release('life', 'time');
-    const owners = Object.entries(state.owned);
-    expect(owners.find(([k]) => k.startsWith('entity:'))![1].growth).toBeGreaterThanOrEqual(2000);
-    expect(owners.find(([k]) => k.startsWith('region:'))![1]).toEqual({ time: 2000 });
+    expect(state.world.entities['entity-1']!.properties.growth).toBeGreaterThanOrEqual(2000);
+    const region = state.world.regions['region-1']!;
+    expect(region.rate).toBe(2000);
+    // Local time ran ahead; the global tick did not.
+    expect(state.tick).toBe(1200);
+    expect(region.local).toBeGreaterThan(1200 * 1000);
   });
 });

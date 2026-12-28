@@ -1,0 +1,2 @@
+[{ "id": "core.steam", "version": 1, "name": "Steam", "priority": 0, "participants": ["fire", "water"], "product": "steam",
+  "steps": [{ "consume": ["*", "quantity", 0.1] }, { "write": "temperature", "value": 373 }] }]

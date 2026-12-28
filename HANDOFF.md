@@ -1,6 +1,10 @@
 # enMajutsu handoff
 
-**Latest: roadmap 7.4 (prototype).** `model/expression.ts` and the Expression lab on the Domains tab (tree editor, inspector, tests). Not yet publishable as an operation; laws keep their own parser; no unit algebra.
+**Latest: roadmap 7.6.** `engine/world.ts`, `docs/state-model.md`.
+
+**Roadmap 7.5.** `engine/interaction.ts` and `definitions/interactions.json`; Fire + Water makes steam energy. Reactions run at release, are not user-editable and not saved in projects.
+
+**Roadmap 7.4.** `model/expression.ts` and the Expression lab on the Domains tab (tree editor, inspector, tests). Not yet publishable as an operation; laws keep their own parser; no unit algebra.
 
 **Roadmap 7.3.** Properties have a scope; `model/meaning.ts` checks operation meanings; `state.owned` keeps entity, region and world values. Laws are not meaning-checked yet.
 

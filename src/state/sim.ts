@@ -2,6 +2,8 @@
 import { create } from 'zustand';
 import { compile, TICKS_PER_SECOND, type Plan } from '../engine/sim/compile';
 import { createState, step, testTrigger, type SimEvent, type SimState } from '../engine/sim/simulate';
+import reactions from '../model/definitions/interactions.json';
+import type { Reaction } from '../engine/interaction';
 import domainLaws from '../model/definitions/laws.json';
 import { conflicts, parseLaw } from '../engine/laws/law';
 import { lawVocabulary, ownedScopes } from '../engine/laws/vocab';
@@ -17,7 +19,7 @@ const planNow = (): { plan: Plan; error: string | null } => {
     const laws = [...domainLaws, ...entries.map((e) => e.text)].map((t) => parseLaw(t, lawVocabulary(catalog)));
     const clash = conflicts(laws)[0];
     if (clash) throw new Error(clash);
-    return { plan: { ...compile(useStore.getState().circle, catalog), laws, scopes: ownedScopes(catalog) }, error: null };
+    return { plan: { ...compile(useStore.getState().circle, catalog), laws, reactions: reactions as Reaction[], scopes: ownedScopes(catalog) }, error: null };
   }
   catch (e) { return { plan: { nodes: [], links: [] }, error: (e as Error).message }; }
 };
