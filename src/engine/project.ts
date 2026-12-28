@@ -168,3 +168,28 @@ export function loadProject(source: string, catalog: Catalog): LoadResult {
     return { ok: false, reason: e instanceof Error ? e.message : 'The file could not be read.' };
   }
 }
+
+/** Structured companion to loadProject; callers can render diagnostics without parsing prose. */
+export function loadProjectDetailed(source: string, catalog: Catalog):
+  | { ok: true; project: Project; diagnostics: [] }
+  | { ok: false; reason: string; diagnostics: import('./diagnostics').Diagnostic[] } {
+  const result = loadProject(source, catalog);
+  if (result.ok) return { ...result, diagnostics: [] };
+  // Keep the legacy reason for existing callers while exposing a stable code and next step.
+  return { ...result, diagnostics: [importDiagnostic(result.reason)] };
+}
+
+function importDiagnostic(reason: string): import('./diagnostics').Diagnostic {
+  // Kept local to avoid changing the long-standing LoadResult wire shape.
+  const lower = reason.toLowerCase();
+  const code = lower.includes('unknown') || lower.includes('not available') ? 'reference.unresolved'
+    : lower.includes('newer') || lower.includes('migration') ? 'project.version_unsupported'
+    : lower.includes('json') ? 'project.invalid_json' : 'project.validation_failed';
+  return {
+    code, severity: 'error', location: 'project', explanation: reason,
+    remediation: code === 'reference.unresolved' ? 'Include or install the exact definition version referenced by this project.'
+      : code === 'project.version_unsupported' ? 'Use a compatible app version or provide the required migration.'
+      : code === 'project.invalid_json' ? 'Choose a complete, valid project JSON file.'
+      : 'Correct the reported project or definition issue and try loading it again.',
+  };
+}

@@ -1,4 +1,5 @@
 import { meaningProblem } from '../model/meaning';
+import { fromError, type Diagnostic } from './diagnostics';
 /** Versioned definition registries. Old versions stay registered so old circles keep their meaning. */
 import { definitionPackage } from '../model/definitionSchema';
 import { fail, isStorage } from '../model/schema';
@@ -69,7 +70,21 @@ export class Catalog {
 
   /** Validates and registers a package. Either all of it is accepted or none of it is. */
   load(pack: unknown): void {
-    this.add(pack, this.custom);
+    // Preflight against a complete scratch catalog. No live registry is touched unless
+    // validation and every registration (including rune-specific checks) succeeds.
+    const staged = new Catalog(this.builtIn ? [this.builtIn] : []);
+    staged.add(this.custom, staged.custom);
+    staged.add(pack, staged.custom);
+    this.domains = staged.domains;
+    this.properties = staged.properties;
+    this.operations = staged.operations;
+    this.runes = staged.runes;
+    this.custom = staged.custom;
+  }
+
+  loadDetailed(pack: unknown): { ok: true } | { ok: false; diagnostics: Diagnostic[] } {
+    try { this.load(pack); return { ok: true }; }
+    catch (error) { return { ok: false, diagnostics: [fromError(error, 'definitions')] }; }
   }
 
   /** Everything loaded beyond the built-ins, as a project stores it. */

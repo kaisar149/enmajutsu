@@ -1,6 +1,8 @@
 # enMajutsu handoff
 
-**Latest: roadmap 7.6.** `engine/world.ts`, `docs/state-model.md`.
+**Latest: roadmap 7.7.** `engine/diagnostics.ts`, `engine/dependencies.ts`, transactional `Catalog.load()`, and structured `loadProjectDetailed()`. See `docs/stage-7.7.md` for scope and the domain-version boundary.
+
+**Roadmap 7.6.** `engine/world.ts`, `docs/state-model.md`.
 
 **Roadmap 7.5.** `engine/interaction.ts` and `definitions/interactions.json`; Fire + Water makes steam energy. Reactions run at release, are not user-editable and not saved in projects.
 
