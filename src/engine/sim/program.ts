@@ -13,6 +13,8 @@ export function runProgram(steps: Step[], packet: Record<(typeof READABLE)[numbe
     if (typeof e === 'number') return Math.round(e * 1000);
     if (typeof e === 'string') { const v = vars.get(e); if (v === undefined) throw new Error(`no value for ${e}`); return v; }
     const [op, x, y, z] = e;
+    // A conversion changes what a number means, not the number.
+    if (op === 'as') return value(y!);
     if (op === 'if') return value(x!) ? value(y!) : value(z!);
     const a = value(x!), b = value(y!);
     let r: number;

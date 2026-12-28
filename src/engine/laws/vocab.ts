@@ -3,6 +3,11 @@ import type { Catalog } from '../registry';
 /** Numeric registry properties a law can name, with defaults in thousandths. */
 export const lawVocabulary = (catalog: Catalog): Record<string, number> => Object.fromEntries(
   catalog.properties.list()
-    .filter((p) => p.type === 'number' && /^[a-z_]+$/.test(p.id) && typeof p.defaultValue === 'number')
+    .filter((p) => p.scope !== 'packet' && p.type === 'number' && /^[a-z_]+$/.test(p.id) && typeof p.defaultValue === 'number')
     .map((p) => [p.id, Math.round((p.defaultValue as number) * 1000)]),
+);
+
+/** Properties that outlive a release, and which object keeps each. */
+export const ownedScopes = (catalog: Catalog): Record<string, 'entity' | 'region' | 'world'> => Object.fromEntries(
+  catalog.properties.list().flatMap((p) => (p.scope === 'entity' || p.scope === 'region' || p.scope === 'world' ? [[p.id, p.scope]] : [])),
 );

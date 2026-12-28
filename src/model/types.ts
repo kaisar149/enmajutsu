@@ -21,6 +21,8 @@ export type PropertyValue = number | boolean | string | Vector3;
 /** A versioned definition is addressed by both, so old projects keep their meaning. */
 export interface Ref { id: string; version: number }
 
+export type PropertyScope = 'packet' | 'rune' | 'entity' | 'region' | 'world';
+
 export interface PropertyDefinition {
   id: string;
   version: number;
@@ -31,6 +33,8 @@ export interface PropertyDefinition {
   semantic: string;
   domain: string;
   unit?: string;
+  /** Which object holds the value. Left out, it is the rune. */
+  scope?: PropertyScope;
   defaultValue: PropertyValue;
   minimum?: number;
   maximum?: number;

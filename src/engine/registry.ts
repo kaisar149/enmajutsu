@@ -1,3 +1,4 @@
+import { meaningProblem } from '../model/meaning';
 /** Versioned definition registries. Old versions stay registered so old circles keep their meaning. */
 import { definitionPackage } from '../model/definitionSchema';
 import { fail, isStorage } from '../model/schema';
@@ -143,10 +144,17 @@ export class Catalog {
       r.operations.forEach((o) => needOperation(o, `rune ${r.id}`));
       for (const o of r.operations) {
         const op = (fresh.operations.find((x) => x.id === o.id && x.version === o.version) ?? this.operations.get(o.id, o.version))!;
+        const meanings: Record<string, string> = {};
         for (const need of op.behaviour ? op.requiredProperties : []) {
           const use = r.properties.find((p) => p.id === need.id);
           if (!use || this.property(use, fresh, `rune ${r.id}`).type !== 'number') fail(`rune ${r.id}`, `${o.id} needs a number property called ${need.id}`);
+          const property = this.property(use!, fresh, `rune ${r.id}`);
+          if ((property.scope ?? 'rune') !== 'rune') fail(`rune ${r.id}`, `${o.id} cannot read ${need.id}, which belongs to the ${property.scope}`);
+          meanings[need.id] = property.semantic;
         }
+        const b = op.behaviour;
+        const problem = b && meaningProblem(b.steps ?? [], [b.source, b.capacity, b.report, b.fire], meanings);
+        if (problem) fail(`rune ${r.id}`, `${o.id}: ${problem}`);
       }
       scratch.register(this.resolve(r, fresh));
     }

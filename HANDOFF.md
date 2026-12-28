@@ -1,6 +1,8 @@
 # enMajutsu handoff
 
-**Latest: roadmap 7.2.** No named behaviour kinds: operations are data slots (source, capacity, steps, report, fire, discharge). 7.3 not started.
+**Latest: roadmap 7.3.** Properties have a scope; `model/meaning.ts` checks operation meanings; `state.owned` keeps entity, region and world values. Laws are not meaning-checked yet.
+
+**Roadmap 7.2.** No named behaviour kinds: operations are data slots (source, capacity, steps, report, fire, discharge). 7.3 not started.
 
 **Roadmap 7.2 first pass.** `behaviour.kind: program` runs data instructions (`model/program.ts`, `engine/sim/program.ts`); amplify is now one. emit, store, threshold, release are still engine primitives.
 

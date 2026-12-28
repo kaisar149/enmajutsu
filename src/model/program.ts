@@ -24,6 +24,7 @@ export function programProblem(steps: unknown, properties: readonly string[]): s
     if (++terms > PROGRAM_LIMITS.terms) return 'is too complex';
     if (typeof e === 'number') return Number.isFinite(e) && Math.abs(e) <= 1e9 ? '' : 'has a number out of range';
     if (typeof e === 'string') return known.has(e) ? '' : `reads ${e}, which is not available`;
+    if (Array.isArray(e) && e[0] === 'as') return e.length === 3 && typeof e[1] === 'string' ? check(e[2]) : 'has a malformed conversion';
     if (!Array.isArray(e) || !Object.hasOwn(ARITY, e[0]) || e.length !== ARITY[e[0] as string]! + 1) return 'has an unknown or malformed instruction';
     return e.slice(1).map(check).find(Boolean) ?? '';
   };

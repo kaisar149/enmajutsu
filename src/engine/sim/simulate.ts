@@ -61,6 +61,8 @@ export interface SimState {
   inFlight: Scheduled<Message>[];
   events: Scheduled<Pending>[];
   linkCarry: Record<string, number>;
+  /** Property values by owner: `world`, or `region:`/`entity:` and the releasing rune. */
+  owned: Record<string, Record<string, number>>;
   ledger: Ledger;
   halted: boolean;
 }
@@ -71,7 +73,7 @@ export function createState(plan: Plan, seed = 1): SimState {
   const nodes: Record<string, NodeState> = {};
   for (const n of plan.nodes) nodes[n.id] = { held: empty(), inputs: {}, carry: 0, open: false, above: false, overloaded: false, failed: false };
   return {
-    tick: 0, seed, rng: seed >>> 0, nextRecord: 1, nextSeq: 1, nodes, inFlight: [], events: [], linkCarry: {},
+    tick: 0, seed, rng: seed >>> 0, nextRecord: 1, nextSeq: 1, nodes, inFlight: [], events: [], linkCarry: {}, owned: {},
     ledger: { produced: 0, released: 0, cost: 0, overflow: 0, dissipated: 0 }, halted: false,
   };
 }
@@ -235,6 +237,13 @@ export function step(plan: Plan, previous: SimState): TickResult {
       continue;
     }
     state.ledger.released += quantity;
+    for (const [property, scope] of Object.entries(plan.scopes ?? {})) {
+      const value = result.v[property as 'intensity'] as number | undefined;
+      if (value === undefined) continue;
+      const bag = (state.owned[scope === 'world' ? 'world' : `${scope}:${node.id}`] ??= {});
+      // What happens to an entity adds up; a region or the world takes the latest condition.
+      bag[property] = scope === 'entity' ? (bag[property] ?? 0) + value : value;
+    }
     if (leak) {
       state.ledger.dissipated += leak;
       record(node, 'dissipated', { causes, cost: leak, constraints: ['leakage'] });

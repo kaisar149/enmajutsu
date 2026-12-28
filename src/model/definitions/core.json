@@ -67,7 +67,8 @@
       "maximum": 10,
       "mutable": true,
       "description": "Multiplier applied to intensity.",
-      "unit": "\u00d7"
+      "unit": "\u00d7",
+      "scope": "rune"
     },
     {
       "id": "capacity",
@@ -81,7 +82,8 @@
       "maximum": 100000,
       "mutable": true,
       "description": "Most energy it can hold.",
-      "unit": "E"
+      "unit": "E",
+      "scope": "rune"
     },
     {
       "id": "threshold",
@@ -95,7 +97,73 @@
       "maximum": 100000,
       "mutable": true,
       "description": "Level at which it fires.",
-      "unit": "E"
+      "unit": "E",
+      "scope": "rune"
+    },
+    {
+      "version": 1,
+      "type": "number",
+      "domain": "energy",
+      "defaultValue": 0,
+      "mutable": true,
+      "scope": "packet",
+      "id": "quantity",
+      "name": "Quantity",
+      "semantic": "energy",
+      "unit": "E",
+      "description": "Quantity of an energy packet."
+    },
+    {
+      "version": 1,
+      "type": "number",
+      "domain": "energy",
+      "defaultValue": 0,
+      "mutable": true,
+      "scope": "packet",
+      "id": "intensity",
+      "name": "Intensity",
+      "semantic": "intensity",
+      "unit": "x",
+      "description": "Intensity of an energy packet."
+    },
+    {
+      "version": 1,
+      "type": "number",
+      "domain": "energy",
+      "defaultValue": 0,
+      "mutable": true,
+      "scope": "packet",
+      "id": "stability",
+      "name": "Stability",
+      "semantic": "stability",
+      "unit": "ratio",
+      "description": "Stability of an energy packet."
+    },
+    {
+      "version": 1,
+      "type": "number",
+      "domain": "energy",
+      "defaultValue": 0,
+      "mutable": true,
+      "scope": "packet",
+      "id": "temperature",
+      "name": "Temperature",
+      "semantic": "temperature",
+      "unit": "K",
+      "description": "Temperature of an energy packet."
+    },
+    {
+      "version": 1,
+      "type": "number",
+      "domain": "energy",
+      "defaultValue": 0,
+      "mutable": true,
+      "scope": "packet",
+      "id": "frequency",
+      "name": "Frequency",
+      "semantic": "frequency",
+      "unit": "Hz",
+      "description": "Frequency of an energy packet."
     }
   ],
   "operations": [

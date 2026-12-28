@@ -41,7 +41,8 @@
       "maximum": 1000,
       "mutable": true,
       "description": "Energy produced each second.",
-      "unit": "E/s"
+      "unit": "E/s",
+      "scope": "rune"
     }
   ],
   "operations": [

@@ -129,7 +129,8 @@
       "minimum": 0,
       "maximum": 1000000,
       "mutable": true,
-      "description": "Time rate where the release happens; 1 is normal."
+      "description": "Time rate where the release happens; 1 is normal.",
+      "scope": "region"
     },
     {
       "id": "growth",
@@ -142,7 +143,8 @@
       "minimum": 0,
       "maximum": 1000000,
       "mutable": true,
-      "description": "Growth produced by a release."
+      "description": "Growth produced by a release.",
+      "scope": "entity"
     }
   ],
   "operations": [

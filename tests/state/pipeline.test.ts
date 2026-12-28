@@ -40,3 +40,12 @@ describe('stage 7 full pipeline', () => {
   });
   it('a lone fire source makes no steam or growth', () => expect(release('fire').event.note).toBe(''));
 });
+
+describe('property ownership', () => {
+  it('keeps growth on an entity and time rate on a region', () => {
+    const { state } = release('life', 'time');
+    const owners = Object.entries(state.owned);
+    expect(owners.find(([k]) => k.startsWith('entity:'))![1].growth).toBeGreaterThanOrEqual(2000);
+    expect(owners.find(([k]) => k.startsWith('region:'))![1]).toEqual({ time: 2000 });
+  });
+});
