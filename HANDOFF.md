@@ -1,6 +1,8 @@
 # enMajutsu handoff
 
-**Latest: stage 7c.** Law properties come from the property registry (`laws/vocab.ts`); leak and distortion have simulation tests.
+**Latest: roadmap 7.1.** See `docs/baseline-7.1.md`.
+
+**Stage 7c.** Law properties come from the property registry (`laws/vocab.ts`); leak and distortion have simulation tests.
 
 **Stage 7b.** `engine/compat.ts` and the Domains tab report compatibility; releases leak (moderate) or distort (low).
 Missing: simulation tests for leak and distortion, e2e for steam and growth.
