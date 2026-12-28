@@ -16,7 +16,14 @@ export function runProgram(steps: Step[], packet: Record<(typeof READABLE)[numbe
     // A conversion changes what a number means, not the number.
     if (op === 'as') return value(y!);
     if (op === 'if') return value(x!) ? value(y!) : value(z!);
-    const a = value(x!), b = value(y!);
+    const a = value(x!);
+    if (op === 'not') return a ? 0 : 1000;
+    if (op === 'abs') return Math.abs(a);
+    const b = value(y!);
+    // clamp(value, low, high)
+    if (op === 'clamp') { const high = value(z!); if (b > high) throw new Error('clamp range is reversed'); return Math.min(high, Math.max(b, a)); }
+    if (op === 'and') return a && b ? 1000 : 0;
+    if (op === 'or') return a || b ? 1000 : 0;
     let r: number;
     // BigInt keeps products and quotients exact.
     if (op === '*') r = Number((BigInt(a) * BigInt(b)) / 1000n);

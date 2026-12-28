@@ -13,7 +13,7 @@ export const WRITABLE = ['intensity', 'stability', 'temperature', 'frequency'] a
 export type Writable = (typeof WRITABLE)[number];
 export const PROGRAM_LIMITS = { steps: 32, terms: 64, magnitude: 1e15 } as const;
 
-const ARITY: Record<string, number> = { '+': 2, '-': 2, '*': 2, '/': 2, min: 2, max: 2, '<': 2, '<=': 2, '>': 2, '>=': 2, '=': 2, if: 3 };
+const ARITY: Record<string, number> = { '+': 2, '-': 2, '*': 2, '/': 2, min: 2, max: 2, '<': 2, '<=': 2, '>': 2, '>=': 2, '=': 2, if: 3, and: 2, or: 2, not: 1, abs: 1, clamp: 3 };
 
 /** Returns why the program is invalid, or '' if it may run. */
 export function programProblem(steps: unknown, properties: readonly string[]): string {

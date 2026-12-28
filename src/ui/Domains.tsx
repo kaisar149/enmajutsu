@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ExpressionLab } from './ExpressionLab';
 import { compatibility } from '../engine/compat';
 import { parseLaw, type Law } from '../engine/laws/law';
 import domainLaws from '../model/definitions/laws.json';
@@ -29,6 +30,7 @@ export function Domains() {
         <dt>Law cost per 100 E</dt><dd>{r.cost} E{r.affordable ? '' : ' (cannot be paid)'}</dd>
         <dt>Stability</dt><dd>{r.stability}: {EFFECT[r.stability]}</dd>
       </dl>
+      <ExpressionLab />
     </div>
   );
 }

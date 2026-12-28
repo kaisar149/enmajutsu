@@ -1,6 +1,8 @@
 # enMajutsu handoff
 
-**Latest: roadmap 7.3.** Properties have a scope; `model/meaning.ts` checks operation meanings; `state.owned` keeps entity, region and world values. Laws are not meaning-checked yet.
+**Latest: roadmap 7.4 (prototype).** `model/expression.ts` and the Expression lab on the Domains tab (tree editor, inspector, tests). Not yet publishable as an operation; laws keep their own parser; no unit algebra.
+
+**Roadmap 7.3.** Properties have a scope; `model/meaning.ts` checks operation meanings; `state.owned` keeps entity, region and world values. Laws are not meaning-checked yet.
 
 **Roadmap 7.2.** No named behaviour kinds: operations are data slots (source, capacity, steps, report, fire, discharge). 7.3 not started.
 

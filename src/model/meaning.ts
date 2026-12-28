@@ -19,7 +19,12 @@ export function meaningProblem(steps: Step[], slots: (Expr | undefined)[], meani
     const [op, x, y, z] = e;
     if (op === 'as') { kind(y!); return x as string; }
     if (op === 'if') { kind(x!); return join(kind(y!), kind(z!), 'if'); }
-    const a = kind(x!), b = kind(y!);
+    const a = kind(x!);
+    if (op === 'not') return '';
+    if (op === 'abs') return a;
+    const b = kind(y!);
+    if (op === 'clamp') return join(join(a, b, op), kind(z!), op);
+    if (op === 'and' || op === 'or') return '';
     // Products and quotients of two meanings are a new, unnamed quantity.
     if (op === '*') return a && b ? '' : a || b;
     if (op === '/') return b ? '' : a;
