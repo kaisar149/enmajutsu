@@ -67,7 +67,7 @@
       "maximum": 10,
       "mutable": true,
       "description": "Multiplier applied to intensity.",
-      "unit": "×"
+      "unit": "\u00d7"
     },
     {
       "id": "capacity",
@@ -130,10 +130,60 @@
       "executionMode": "continuous",
       "operationType": "property",
       "behaviour": {
-        "kind": "amplify",
-        "gain": "gain",
-        "costPerGain": 100,
-        "stabilityPerGain": 50
+        "kind": "program",
+        "steps": [
+          {
+            "consume": [
+              "*",
+              "quantity",
+              [
+                "min",
+                1,
+                [
+                  "*",
+                  [
+                    "max",
+                    0,
+                    [
+                      "-",
+                      "gain",
+                      1
+                    ]
+                  ],
+                  0.1
+                ]
+              ]
+            ]
+          },
+          {
+            "write": "intensity",
+            "value": [
+              "*",
+              "intensity",
+              "gain"
+            ]
+          },
+          {
+            "write": "stability",
+            "value": [
+              "-",
+              "stability",
+              [
+                "*",
+                [
+                  "max",
+                  0,
+                  [
+                    "-",
+                    "gain",
+                    1
+                  ]
+                ],
+                0.05
+              ]
+            ]
+          }
+        ]
       }
     },
     {
@@ -167,8 +217,9 @@
       "executionMode": "continuous",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "store",
-        "capacity": "capacity"
+        "kind": "program",
+        "capacity": "capacity",
+        "report": "quantity"
       }
     },
     {
@@ -188,8 +239,12 @@
       "executionMode": "event",
       "operationType": "rule",
       "behaviour": {
-        "kind": "threshold",
-        "level": "threshold"
+        "kind": "program",
+        "fire": [
+          ">=",
+          "signal",
+          "threshold"
+        ]
       }
     },
     {
@@ -211,7 +266,8 @@
       "executionMode": "event",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "release"
+        "kind": "program",
+        "discharge": true
       }
     },
     {

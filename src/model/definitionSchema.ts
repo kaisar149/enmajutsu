@@ -1,4 +1,7 @@
-import { bool, fail, id, isRecord, list, matching, num, object, oneOf, text, version, type Check } from './schema';
+import type { Expr } from './program';
+import type { Behaviour } from './types';
+import { programProblem } from './program';
+import { bool, fail, id, list, matching, num, object, oneOf, text, version, type Check } from './schema';
 
 const any: Check = () => {};
 export const ref = object({ id, version });
@@ -14,21 +17,26 @@ const property = object(
   { unit: text, minimum: num, maximum: num },
 );
 
-const BEHAVIOURS: Record<string, Record<string, Check>> = {
-  emit: { rate: id }, amplify: { gain: id, costPerGain: num, stabilityPerGain: num }, store: { capacity: id }, threshold: { level: id }, release: {},
-};
-const behaviour: Check = (v, p) => {
-  const kind = isRecord(v) && typeof v.kind === 'string' && Object.hasOwn(BEHAVIOURS, v.kind) ? v.kind : fail(p, 'unknown behaviour');
-  object({ kind: text, ...BEHAVIOURS[kind] })(v, p);
-};
+const behaviour: Check = object({ kind: oneOf('program') }, { source: any, capacity: any, steps: any, report: any, fire: any, discharge: bool });
 
-const operation = object(
+const operationShape = object(
   {
     id, version, name: text, domain: id, inputs: list(port), outputs: list(port), requiredProperties: list(ref), modifiedProperties: list(ref),
     executionMode: oneOf('continuous', 'event', 'hybrid'), operationType: oneOf('property', 'transformation', 'relationship', 'rule'),
   },
   { behaviour, resourceCost: object({ energy: num }), stabilityCost: num },
 );
+
+const operation: Check = (v, p) => {
+  operationShape(v, p);
+  const o = v as { behaviour?: Behaviour; requiredProperties: { id: string }[] };
+  const b = o.behaviour;
+  if (!b) return;
+  const names = o.requiredProperties.map((r) => r.id);
+  const value = (e: Expr | undefined, extra: string[] = []) => (e === undefined ? '' : programProblem([{ write: 'temperature', value: e }], [...names, ...extra]));
+  const problem = programProblem(b.steps ?? [], names) || value(b.source) || value(b.capacity) || value(b.report) || value(b.fire, ['signal']);
+  if (problem) fail(`${p}.behaviour`, problem);
+};
 
 const domain = object({
   id, version, name: text, description: text, properties: list(ref), operations: list(ref), laws: list(id), compatibleDomains: list(id),

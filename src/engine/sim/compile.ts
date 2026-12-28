@@ -11,9 +11,9 @@ export interface PlanNode {
   id: string;
   operationId: string;
   behaviour: Behaviour | undefined;
-  /** The behaviour's property, in thousandths. */
-  value: number;
   element: string;
+  /** Numeric settings of the rune, in thousandths, for programs. */
+  params: Record<string, number>;
   /** Domains of this rune and of everything that feeds it. */
   domains: string[];
 }
@@ -40,12 +40,11 @@ export function compile(circle: MagicCircle, catalog: Catalog): Plan {
     if (!def) throw new Error(`Unknown rune ${r.definitionId}@${r.definitionVersion}`);
     const op = def.operations.map((o) => catalog.operations.get(o.id, o.version)!).find((o) => o.behaviour);
     const b = op?.behaviour;
-    const property = b?.kind === 'emit' ? b.rate : b?.kind === 'amplify' ? b.gain : b?.kind === 'store' ? b.capacity : b?.kind === 'threshold' ? b.level : undefined;
     return {
       id: r.id,
       operationId: op?.id ?? '',
       behaviour: b,
-      value: property === undefined ? 0 : Math.round((r.configuration[property] as number) * UNIT),
+      params: Object.fromEntries(Object.entries(r.configuration).flatMap(([k, v]) => (typeof v === 'number' ? [[k, Math.round(v * UNIT)]] : []))),
       domains: [...new Set(def.operations.map((o) => catalog.operations.get(o.id, o.version)!.domain))],
       element: def.ports.find((p) => p.type === 'energy' && p.direction === 'output')?.acceptedElements?.[0] ?? 'raw',
     };

@@ -173,8 +173,8 @@
       "executionMode": "continuous",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "emit",
-        "rate": "output-rate"
+        "kind": "program",
+        "source": "output-rate"
       }
     },
     {
@@ -204,8 +204,8 @@
       "executionMode": "continuous",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "emit",
-        "rate": "output-rate"
+        "kind": "program",
+        "source": "output-rate"
       }
     },
     {
@@ -235,8 +235,8 @@
       "executionMode": "continuous",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "emit",
-        "rate": "output-rate"
+        "kind": "program",
+        "source": "output-rate"
       }
     },
     {
@@ -266,8 +266,8 @@
       "executionMode": "continuous",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "emit",
-        "rate": "output-rate"
+        "kind": "program",
+        "source": "output-rate"
       }
     },
     {
@@ -297,8 +297,8 @@
       "executionMode": "continuous",
       "operationType": "transformation",
       "behaviour": {
-        "kind": "emit",
-        "rate": "output-rate"
+        "kind": "program",
+        "source": "output-rate"
       }
     }
   ],

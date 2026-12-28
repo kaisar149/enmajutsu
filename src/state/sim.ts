@@ -62,7 +62,7 @@ export const useSim = create<Sim>()((set, get) => ({
   reset: () => set(fresh()),
   trigger: () => {
     const { plan, state } = get();
-    if (!plan.nodes.some((n) => n.behaviour?.kind === 'threshold')) return useStore.getState().notify('Add a trigger rune to test.');
+    if (!plan.nodes.some((n) => n.behaviour?.fire !== undefined)) return useStore.getState().notify('Add a trigger rune to test.');
     set({ state: testTrigger(plan, state).state });
   },
   setSpeed: (speed) => set({ speed }),

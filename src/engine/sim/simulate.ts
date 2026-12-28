@@ -2,7 +2,8 @@
  * The headless simulation (brief §11). `step` is pure: it reads one state and returns the next.
  * Numbered comments follow the pipeline of §11.5.
  */
-import { LIMITS, TICKS_PER_SECOND, UNIT, type Plan, type PlanLink, type PlanNode } from './compile';
+import { evaluate, runProgram } from './program';
+import { LIMITS, TICKS_PER_SECOND, type Plan, type PlanLink, type PlanNode } from './compile';
 import { applyLaws } from '../laws/law';
 import { byCode, empty, emitted, mergeCauses, mix, split, type EnergyPacket } from './packet';
 import { schedule, type Scheduled } from './queue';
@@ -20,7 +21,7 @@ export interface CausalRecord {
   tick: number;
   runeId: string;
   operationId: string;
-  action: 'produced' | 'sent' | 'arrived' | 'amplified' | 'released' | 'dissipated' | 'overflowed' | 'sensed' | 'event';
+  action: 'produced' | 'sent' | 'arrived' | 'transformed' | 'rejected' | 'released' | 'dissipated' | 'overflowed' | 'sensed' | 'event';
   changes: { property: string; from: number; to: number }[];
   /** Energy consumed, in thousandths. */
   cost: number;
@@ -117,30 +118,26 @@ export function step(plan: Plan, previous: SimState): TickResult {
         record(node, 'sensed', { causes: [message.cause], changes: [{ property: 'signal', from: s.inputs[message.link] ?? 0, to: message.signal }] });
       }
       s.inputs[message.link] = message.signal;
-      if (node.behaviour?.kind === 'release' && message.signal > 0) s.open = true;
+      if (node.behaviour?.discharge && message.signal > 0) s.open = true;
       continue;
     }
     let packet = message.energy;
     let cause: number;
     const b = node.behaviour;
-    if (b?.kind === 'amplify') {
-      const extraGain = Math.max(0, node.value - UNIT);
-      const fraction = Math.min(UNIT, Math.floor((extraGain * b.costPerGain) / UNIT));
-      const cost = Number((BigInt(packet.quantity) * BigInt(fraction)) / BigInt(UNIT));
-      const wanted = Math.floor((packet.intensity * node.value) / UNIT);
-      const intensity = Math.min(LIMITS.intensity, wanted);
-      const stability = Math.max(0, packet.stability - Math.floor((extraGain * b.stabilityPerGain) / UNIT));
-      cause = record(node, 'amplified', {
-        cost, causes: packet.causes, constraints: wanted > intensity ? ['intensity-cap'] : [],
-        changes: [{ property: 'intensity', from: packet.intensity, to: intensity }, { property: 'stability', from: packet.stability, to: stability }],
+    if (b?.steps) {
+      const effect = runProgram(b.steps, packet, node.params);
+      const changes = Object.entries(effect.writes).map(([property, to]) => ({ property, from: packet[property as 'intensity'], to }));
+      // A failed program changes nothing: the energy passes on as it arrived.
+      cause = record(node, effect.failed ? 'rejected' : 'transformed', {
+        cost: effect.consumed, causes: packet.causes, constraints: effect.failed ? [effect.failed] : effect.capped, changes,
       });
-      state.ledger.cost += cost;
-      packet = { ...split(packet, packet.quantity - cost)[0], intensity, stability };
+      state.ledger.cost += effect.consumed;
+      packet = { ...split(packet, packet.quantity - effect.consumed)[0], ...(effect.consumed < packet.quantity ? effect.writes : {}) };
     } else {
       cause = record(node, 'arrived', { causes: packet.causes });
     }
-    if (b?.kind === 'store') {
-      const [kept, spill] = split(packet, Math.max(0, node.value - s.held.quantity));
+    if (b?.capacity !== undefined) {
+      const [kept, spill] = split(packet, Math.max(0, evaluate(b.capacity, node.params, s.held.quantity) - s.held.quantity));
       hold(node, kept, cause);
       if (spill.quantity) {
         state.ledger.overflow += spill.quantity;
@@ -155,9 +152,10 @@ export function step(plan: Plan, previous: SimState): TickResult {
 
   // 2. Sources.
   for (const node of plan.nodes) {
-    if (node.behaviour?.kind !== 'emit') continue;
+    const rate = node.behaviour?.source;
+    if (rate === undefined) continue;
     const s = state.nodes[node.id]!;
-    const total = s.carry + node.value;
+    const total = s.carry + evaluate(rate, node.params, s.held.quantity);
     const quantity = Math.floor(total / TICKS_PER_SECOND);
     s.carry = total % TICKS_PER_SECOND;
     if (!quantity) continue;
@@ -170,17 +168,13 @@ export function step(plan: Plan, previous: SimState): TickResult {
   const accepting = (id: string, seen: Set<string>): boolean => {
     const node = byId.get(id)!;
     const s = state.nodes[id]!;
-    switch (node.behaviour?.kind) {
-      case 'store': return s.held.quantity < node.value;
-      // Without a signal link a release is an open channel; with one it waits to be triggered.
-      case 'release': return s.open || !plan.links.some((l) => l.to === id && l.type === 'signal');
-      case 'amplify': {
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return outgoing(id, 'energy').some((l) => accepting(l.to, seen));
-      }
-      default: return false;
-    }
+    const b = node.behaviour;
+    if (b?.capacity !== undefined) return s.held.quantity < evaluate(b.capacity, node.params, s.held.quantity);
+    // Without a signal link a discharge is an open channel; with one it waits to be triggered.
+    if (b?.discharge) return s.open || !plan.links.some((l) => l.to === id && l.type === 'signal');
+    if (!b?.steps || seen.has(id)) return false;
+    seen.add(id);
+    return outgoing(id, 'energy').some((l) => accepting(l.to, seen));
   };
   const willAccept = new Map(plan.nodes.map((n) => [n.id, accepting(n.id, new Set())]));
   const send = (link: PlanLink, message: Message, priority = 0) =>
@@ -188,8 +182,7 @@ export function step(plan: Plan, previous: SimState): TickResult {
 
   for (const node of plan.nodes) {
     const s = state.nodes[node.id]!;
-    const kind = node.behaviour?.kind;
-    if (kind === 'release') continue;
+    if (node.behaviour?.discharge) continue;
     const targets = outgoing(node.id, 'energy').filter((l) => willAccept.get(l.to));
     if (targets.length && s.held.quantity) {
       const share = Math.floor(s.held.quantity / targets.length);
@@ -213,7 +206,7 @@ export function step(plan: Plan, previous: SimState): TickResult {
       });
     }
     // A source cannot keep what nothing will take.
-    if (kind === 'emit' && s.held.quantity) {
+    if (node.behaviour?.source !== undefined && node.behaviour.capacity === undefined && s.held.quantity) {
       state.ledger.dissipated += s.held.quantity;
       record(node, 'dissipated', { causes: s.held.causes, cost: s.held.quantity, changes: [{ property: 'quantity', from: s.held.quantity, to: 0 }] });
       s.held = empty();
@@ -223,7 +216,7 @@ export function step(plan: Plan, previous: SimState): TickResult {
   // Releases consume what has reached them.
   for (const node of plan.nodes) {
     const s = state.nodes[node.id]!;
-    if (node.behaviour?.kind !== 'release' || !s.held.quantity) continue;
+    if (!node.behaviour?.discharge || !s.held.quantity) continue;
     const { composition, causes } = s.held;
     const result = applyLaws(plan.laws ?? [], s.held, composition, node.domains);
     const level = stabilityLevel(result.v.stability);
@@ -256,20 +249,22 @@ export function step(plan: Plan, previous: SimState): TickResult {
 
   // Stores report their level.
   for (const node of plan.nodes) {
-    if (node.behaviour?.kind !== 'store') continue;
+    const report = node.behaviour?.report;
+    if (report === undefined) continue;
     const held = state.nodes[node.id]!.held;
     for (const link of outgoing(node.id, 'signal')) {
       const cause = record(node, 'sent', { causes: held.causes });
-      send(link, { link: link.id, to: link.to, signal: held.quantity, cause });
+      send(link, { link: link.id, to: link.to, signal: evaluate(report, node.params, held.quantity), cause });
     }
   }
 
   // 7–8. Conditions and events.
   for (const node of plan.nodes) {
-    if (node.behaviour?.kind !== 'threshold') continue;
+    const fire = node.behaviour?.fire;
+    if (fire === undefined) continue;
     const s = state.nodes[node.id]!;
     const level = Object.keys(s.inputs).sort(byCode).reduce((sum, k) => sum + s.inputs[k]!, 0);
-    const above = Object.keys(s.inputs).length > 0 && level >= node.value;
+    const above = Object.keys(s.inputs).length > 0 && evaluate(fire, node.params, s.held.quantity, level) > 0;
     if (above !== s.above) {
       const causes = mergeCauses(records.filter((r) => r.runeId === node.id && r.action === 'sensed').map((r) => r.id));
       const cause = record(node, 'sensed', { causes, changes: [{ property: 'above-threshold', from: Number(s.above), to: Number(above) }] });
@@ -328,7 +323,7 @@ export function testTrigger(plan: Plan, previous: SimState): TickResult {
   const state = structuredClone(previous);
   const records: CausalRecord[] = [];
   for (const node of plan.nodes) {
-    if (node.behaviour?.kind !== 'threshold') continue;
+    if (node.behaviour?.fire === undefined) continue;
     const id = state.nextRecord++;
     records.push({ id, tick: state.tick, runeId: node.id, operationId: node.operationId, action: 'sensed', changes: [], cost: 0, laws: [], constraints: ['test-trigger'], causes: [] });
     schedule(state.events, { tick: state.tick + 1, priority: 0, seq: state.nextSeq++, item: { type: 'trigger-activated', runeId: node.id, cause: id } });

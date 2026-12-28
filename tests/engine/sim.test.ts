@@ -44,7 +44,7 @@ describe('simulation', () => {
   });
   it('amplifies intensity at an explicit energy cost', () => {
     const { state, records } = simulate(circuit(['gen', 'amp', 'out'], ['1.out>2.in', '2.out>3.in']), 120);
-    const amplified = records.find((r) => r.action === 'amplified')!;
+    const amplified = records.find((r) => r.action === 'transformed')!;
     expect(amplified.cost).toBe(16);
     expect(amplified.changes[0]).toEqual({ property: 'intensity', from: 1000, to: 2000 });
     expect(state.ledger.cost).toBeGreaterThan(0);

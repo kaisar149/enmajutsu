@@ -1,3 +1,4 @@
+import type { Expr, Step } from './program';
 /** Core data model (brief §5). Pure data: everything here is JSON-serialisable. */
 export type PortType = 'energy' | 'signal' | 'structural';
 export type PortDirection = 'input' | 'output';
@@ -54,16 +55,24 @@ export interface OperationDefinition {
 }
 
 /**
- * What an operation does in the simulation: one of a closed set of general primitives. The engine
- * dispatches on these, never on rune or domain ids. Property fields name properties of the rune.
+ * What an operation does, entirely as data. The slots combine freely; the engine never asks which
+ * operation it is running. Expressions may read the rune's numeric settings and held `quantity`.
  */
-export type Behaviour =
-  | { kind: 'emit'; rate: string }
-  /** Costs are in thousandths per unit of gain above 1. */
-  | { kind: 'amplify'; gain: string; costPerGain: number; stabilityPerGain: number }
-  | { kind: 'store'; capacity: string }
-  | { kind: 'threshold'; level: string }
-  | { kind: 'release' };
+export interface Behaviour {
+  kind: 'program';
+  /** Energy created each second. */
+  source?: Expr;
+  /** Most energy this rune holds. */
+  capacity?: Expr;
+  /** Run on each arriving packet. */
+  steps?: Step[];
+  /** Value sent along signal links each tick. */
+  report?: Expr;
+  /** Pulses when this turns true; may read `signal`, the sum of incoming signals. */
+  fire?: Expr;
+  /** Consumes held energy, under the laws, when triggered. */
+  discharge?: boolean;
+}
 
 export interface InteractionDefinition { id: string; withDomain: string; description: string }
 

@@ -1,6 +1,10 @@
 # enMajutsu handoff
 
-**Latest: roadmap 7.1.** See `docs/baseline-7.1.md`.
+**Latest: roadmap 7.2.** No named behaviour kinds: operations are data slots (source, capacity, steps, report, fire, discharge). 7.3 not started.
+
+**Roadmap 7.2 first pass.** `behaviour.kind: program` runs data instructions (`model/program.ts`, `engine/sim/program.ts`); amplify is now one. emit, store, threshold, release are still engine primitives.
+
+**Roadmap 7.1.** See `docs/baseline-7.1.md`.
 
 **Stage 7c.** Law properties come from the property registry (`laws/vocab.ts`); leak and distortion have simulation tests.
 
