@@ -3,6 +3,25 @@ import { SPEEDS, TICKS_PER_SECOND, useSim } from '../state/sim';
 import type { SimEvent } from '../engine/sim/simulate';
 import { Icon } from './icons';
 
+/** What the latest release changed and cost, from its causal records. */
+function LastRelease() {
+  const records = useSim((s) => s.records);
+  const last = [...records].reverse().find((r) => r.action === 'released' || (r.action === 'dissipated' && r.constraints.length));
+  if (!last) return null;
+  const shown = records.filter((r) => r.tick === last.tick && r.runeId === last.runeId && ['transformed', 'released', 'dissipated', 'stored'].includes(r.action));
+  // Signals and clocks aside, values are thousandths.
+  return (
+    <details>
+      <summary>Last release</summary>
+      <ul aria-label="Last release">
+        {shown.map((r) => <li key={r.id}>{r.action}{r.cost ? `, ${r.action === 'released' ? 'released' : 'used'} ${amount(r.cost)} E` : ''}
+          {r.changes.map((c) => `, ${c.property} ${c.from / 1000} → ${c.to / 1000}`).join('')}
+          {[...r.laws.map((l) => `law ${l}`), ...r.constraints].map((x) => `, ${x}`).join('')}</li>)}
+      </ul>
+    </details>
+  );
+}
+
 const amount = (v: number) => (v / 1000).toFixed(1);
 
 /** Simulation controls and event log. */
@@ -38,6 +57,7 @@ export function Dock({ open, onToggle }: { open: boolean; onToggle: () => void }
       <div id="event-log" className="log" role="log" aria-label="Events" hidden={!open}>
         {error && <p role="status">{error}</p>}
         {!log.length && !error && <p className="hint">No events yet. Connect some runes, then press Play.</p>}
+        <LastRelease />
         {[...log].reverse().map((e) => (
           <div key={e.cause} className="event">
             <span>{(e.tick / TICKS_PER_SECOND).toFixed(2)} s</span>

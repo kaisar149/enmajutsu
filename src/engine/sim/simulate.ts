@@ -227,7 +227,11 @@ export function step(plan: Plan, previous: SimState): TickResult {
   for (const node of plan.nodes) {
     const s = state.nodes[node.id]!;
     if (!node.behaviour?.discharge || !s.held.quantity) continue;
-    const reaction = react(plan.reactions ?? [], s.held);
+    const supplied: Record<string, number[]> = {};
+    for (const id of node.feeds) for (const [k, v] of Object.entries(byId.get(id)!.params)) (supplied[k] ??= []).push(v);
+    const reaction = react(plan.reactions ?? [], s.held, {
+      domains: node.domains, laws: (plan.laws ?? []).map((l) => l.name), supplied, operations: plan.operations ?? {},
+    });
     if (reaction.outcomes.length) {
       state.reactions.push(...reaction.outcomes.map((o) => ({ ...o, tick: state.tick, node: node.id })));
       state.ledger.cost += reaction.consumed;
@@ -238,6 +242,15 @@ export function step(plan: Plan, previous: SimState): TickResult {
       }
       record(node, 'transformed', { causes: s.held.causes, cost: reaction.consumed, changes: changes.filter((c) => c.from !== c.to), constraints: reaction.outcomes.map((o) => `${o.id}: ${o.status} ${o.reason}`.trim()) });
       s.held = reaction.packet;
+      if (reaction.lost) {
+        state.ledger.dissipated += reaction.lost;
+        const why = reaction.outcomes.filter((o) => o.status === 'rejected').map((o) => `${o.name} failed: ${o.reason}`).join(', ');
+        const gone = record(node, 'dissipated', { causes: s.held.causes, cost: reaction.lost, constraints: [why] });
+        if (s.open) emit(node, 'stability-failure', [gone], { note: why });
+        s.held = empty();
+        s.open = false;
+        continue;
+      }
     }
     const { composition, causes } = s.held;
     const result = applyLaws(plan.laws ?? [], s.held, composition, node.domains);
@@ -263,7 +276,12 @@ export function step(plan: Plan, previous: SimState): TickResult {
       state.ledger.dissipated += leak;
       record(node, 'dissipated', { causes, cost: leak, constraints: ['leakage'], changes: [{ property: 'quantity', from: result.v.quantity, to: quantity }] });
     }
-    const note = [...(leak ? [`leaked ${leak / 1000} E`] : []), ...(distorted ? ['distorted'] : []), ...reaction.outcomes.filter((o) => o.status === 'applied').map((o) => `made ${plan.reactions!.find((r) => r.id === o.id)!.product}`), ...result.made.map((m) => `made ${m}`), ...Object.entries(Object.assign({}, ...(plan.laws ?? []).map((l) => l.vocab)) as Record<string, number>)
+    const note = [...(leak ? [`leaked ${leak / 1000} E`] : []), ...(distorted ? ['distorted'] : []), ...reaction.outcomes.flatMap((o) => {
+      const rule = plan.reactions!.find((r) => r.id === o.id)!;
+      if (o.status === 'applied') return [rule.product ? `made ${rule.product}` : `${o.name} applied`];
+      // Failures of authored interactions are worth seeing; an element simply being absent is not.
+      return rule.domains && o.status === 'rejected' ? [`${o.name} rejected: ${o.reason}`] : [];
+    }), ...result.made.map((m) => `made ${m}`), ...Object.entries(Object.assign({}, ...(plan.laws ?? []).map((l) => l.vocab)) as Record<string, number>)
       .filter(([id, start]) => result.written.has(id) && result.v[id as 'intensity'] !== start).map(([id]) => `${id} ${result.v[id as 'intensity'] / 1000}`)].join(', ');
     const changes = [{ property: 'quantity', from: quantity, to: 0 }, ...[
       { property: 'intensity', from: s.held.intensity, to: intensity }, { property: 'stability', from: s.held.stability, to: result.v.stability },

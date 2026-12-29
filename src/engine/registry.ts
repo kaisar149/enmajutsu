@@ -2,6 +2,7 @@ import { meaningProblem, SLOT_UNIT } from '../model/meaning';
 import { fromError, type Diagnostic } from './diagnostics';
 /** Versioned definition registries. Old versions stay registered so old circles keep their meaning. */
 import { definitionPackage } from '../model/definitionSchema';
+import { reactionProblem, type Reaction } from './interaction';
 import { fail, isStorage } from '../model/schema';
 import type {
   DefinitionPackage, DomainDefinition, OperationDefinition, PropertyDefinition, PropertyUse, Ref, RuneDefinition, RuneSource,
@@ -39,6 +40,10 @@ export class Registry<T extends Ref> {
     for (const [id, versions] of other.defs) this.defs.set(id, versions);
   }
 
+  versions(id: string): number[] {
+    return [...(this.defs.get(id)?.keys() ?? [])].sort((a, b) => a - b);
+  }
+
   /** Latest version of every definition, in registration order. */
   list(): T[] {
     return [...this.defs.keys()].map((id) => this.get(id)!);
@@ -58,15 +63,16 @@ export class RuneRegistry extends Registry<RuneDefinition> {
   }
 }
 
-const KINDS = ['domains', 'properties', 'operations', 'runes'] as const;
-export const emptyPackage = (): DefinitionPackage => ({ domains: [], properties: [], operations: [], runes: [] });
+const KINDS = ['domains', 'properties', 'operations', 'runes', 'interactions'] as const;
+export const emptyPackage = (): DefinitionPackage => ({ domains: [], properties: [], operations: [], runes: [], interactions: [] });
 
-/** The four registries, filled only from definition packages. */
+/** The registries, filled only from definition packages. */
 export class Catalog {
   domains = new Registry<DomainDefinition>('Domain');
   properties = new Registry<PropertyDefinition>('Property');
   operations = new Registry<OperationDefinition>('Operation');
   runes = new RuneRegistry();
+  interactions = new Registry<Reaction>('Interaction');
   private builtIn = emptyPackage();
   private custom = emptyPackage();
 
@@ -85,6 +91,7 @@ export class Catalog {
     this.properties.adopt(staged.properties);
     this.operations.adopt(staged.operations);
     this.runes.adopt(staged.runes);
+    this.interactions.adopt(staged.interactions);
     this.custom = staged.custom;
   }
 
@@ -105,6 +112,10 @@ export class Catalog {
     return structuredClone(this.custom);
   }
 
+  builtInDefinitions(): DefinitionPackage {
+    return structuredClone(this.builtIn);
+  }
+
   private add(input: unknown, record: DefinitionPackage): void {
     definitionPackage(input, '');
     const pack = structuredClone(input) as DefinitionPackage;
@@ -113,9 +124,9 @@ export class Catalog {
     const fresh = emptyPackage();
     for (const kind of KINDS) {
       const seen = new Map<string, string>(
-        [...this.builtIn[kind], ...this.custom[kind]].map((d) => [`${d.id}@${d.version}`, canonical(d)]),
+        [...this.builtIn[kind] ?? [], ...this.custom[kind] ?? []].map((d) => [`${d.id}@${d.version}`, canonical(d)]),
       );
-      for (const def of pack[kind]) {
+      for (const def of pack[kind] ?? []) {
         const key = `${def.id}@${def.version}`;
         const existing = seen.get(key);
         if (existing === undefined) { seen.set(key, canonical(def)); (fresh[kind] as Ref[]).push(def); }
@@ -128,7 +139,32 @@ export class Catalog {
     fresh.properties.forEach((d) => this.properties.register(d));
     fresh.operations.forEach((d) => this.operations.register(d));
     fresh.runes.forEach((d) => this.runes.register(this.resolve(d, fresh)));
-    for (const kind of KINDS) (record[kind] as Ref[]).push(...fresh[kind]);
+    fresh.interactions!.forEach((d) => this.interactions.register(d));
+    for (const kind of KINDS) ((record[kind] ??= []) as Ref[]).push(...fresh[kind] ?? []);
+  }
+
+  private checkInteraction(i: Reaction, fresh: DefinitionPackage, domainIds: Set<string>): void {
+    const where = `interaction ${i.id}`;
+    const invalid = reactionProblem(i);
+    if (invalid) fail(where, invalid);
+    for (const d of i.domains ?? []) if (!domainIds.has(d)) fail(where, `unknown domain ${d}`);
+    const properties = (i.requires ?? []).map((r) => this.property(r, fresh, where));
+    for (const p of properties) if (p.type !== 'number' || p.scope !== 'rune') fail(where, `${p.name} must be a number property with rune scope`);
+    const meanings = Object.fromEntries(properties.map((p) => [p.id, p.semantic]));
+    const units = Object.fromEntries(properties.flatMap((p) => (p.unit === undefined ? [] : [[p.id, p.unit]])));
+    const programs = (i.operations ?? []).map((r) => {
+      const op = fresh.operations.find((o) => o.id === r.id && o.version === r.version) ?? this.operations.get(r.id, r.version)
+        ?? fail(where, `unknown operation ${r.id}@${r.version}`);
+      const b = op.behaviour;
+      if (!b?.steps || op.requiredProperties.length || b.source !== undefined || b.capacity !== undefined || b.fire !== undefined || b.discharge) {
+        fail(where, `${op.name} cannot run inside an interaction: it must only transform energy and read no rune properties`);
+      }
+      return b!.steps!;
+    });
+    for (const steps of [...programs, i.steps]) {
+      const why = meaningProblem(steps, [], meanings, units);
+      if (why) fail(where, why);
+    }
   }
 
   private property(use: Ref, fresh: DefinitionPackage, where: string): PropertyDefinition {
@@ -167,6 +203,14 @@ export class Catalog {
       d.operations.forEach((r) => needOperation(r, `domain ${d.id}`));
       d.compatibleDomains.forEach((x) => needDomain(x, `domain ${d.id}`));
       d.interactions.forEach((x) => needDomain(x.withDomain, `domain ${d.id}`));
+    }
+    for (const i of fresh.interactions!) this.checkInteraction(i, fresh, domainIds);
+    for (const d of fresh.domains) {
+      for (const x of d.interactions) {
+        if (x.version !== undefined && !this.interactions.get(x.id, x.version) && !fresh.interactions!.some((i) => i.id === x.id && i.version === x.version)) {
+          fail(`domain ${d.id}`, `unknown interaction ${x.id}@${x.version}`);
+        }
+      }
     }
     const scratch = new RuneRegistry();
     for (const r of fresh.runes) {

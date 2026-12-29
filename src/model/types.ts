@@ -1,4 +1,5 @@
 import type { Expr, Step } from './program';
+import type { Reaction } from '../engine/interaction';
 /** Core data model (brief §5). Pure data: everything here is JSON-serialisable. */
 export type PortType = 'energy' | 'signal' | 'structural';
 export type PortDirection = 'input' | 'output';
@@ -79,7 +80,8 @@ export interface Behaviour {
   discharge?: boolean;
 }
 
-export interface InteractionDefinition { id: string; withDomain: string; description: string }
+/** A domain's note that it meets another. `version` names the executable definition, if there is one. */
+export interface InteractionDefinition { id: string; withDomain: string; description: string; version?: number }
 
 export interface DomainDefinition {
   id: string;
@@ -93,6 +95,8 @@ export interface DomainDefinition {
   interactions: InteractionDefinition[];
   tags: string[];
   author: string;
+  /** The user's own colour, stored unchanged. */
+  colour?: string;
 }
 
 /** A rune's use of a registered property, optionally with its own default and range. */
@@ -124,6 +128,8 @@ export interface DefinitionPackage {
   properties: PropertyDefinition[];
   operations: OperationDefinition[];
   runes: RuneSource[];
+  /** Optional, so packages from before the interaction editor stay valid. */
+  interactions?: Reaction[];
 }
 
 export interface RuneInstance {

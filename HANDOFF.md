@@ -1,5 +1,19 @@
 # enMajutsu handoff
 
+**Latest: roadmap 8.7.** Acceptance demonstration. See `docs/stage-8.7.md`. Next: build-prompt stage 9, Experiment Lab and causality.
+
+**Roadmap 8.6.** Packages. See `docs/stage-8.6.md`.
+
+**Roadmap 8.5.** Inspector. See `docs/stage-8.5.md`.
+
+**Roadmap 8.4.** Interaction editor. See `docs/stage-8.4.md`.
+
+**Roadmap 8.3.** Operation editor. See `docs/stage-8.3.md`.
+
+**Roadmap 8.2.** Property editor. See `docs/stage-8.2.md`.
+
+**Roadmap 8.1.** Domain lifecycle and packages. See `docs/stage-8.1.md`.
+
 **Latest: gate fixes.** Project version 3, expression publishing, unit checks. See `docs/stage-gate-fixes.md`.
 
 **Latest: roadmap 7.7.** `engine/diagnostics.ts`, `engine/dependencies.ts`, transactional `Catalog.load()`, and structured `loadProjectDetailed()`. See `docs/stage-7.7.md` for scope and the domain-version boundary.

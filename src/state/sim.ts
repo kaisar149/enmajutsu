@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { compile, TICKS_PER_SECOND, type Plan } from '../engine/sim/compile';
 import { createState, step, testTrigger, type CausalRecord, type SimEvent, type SimState } from '../engine/sim/simulate';
-import { pinned } from '../engine/rules';
+import { authored, pinned } from '../engine/rules';
 import { useRules } from './rules';
 import { conflicts, parseLaw } from '../engine/laws/law';
 import { lawVocabulary, ownedScopes } from '../engine/laws/vocab';
@@ -20,7 +20,8 @@ const planNow = (): { plan: Plan; error: string | null } => {
     const laws = [...rules.laws, ...entries.map((e) => e.text)].map((t) => parseLaw(t, lawVocabulary(catalog, rules.properties)));
     const clash = conflicts(laws)[0];
     if (clash) throw new Error(clash);
-    return { plan: { ...compile(useStore.getState().circle, catalog), laws, reactions: rules.reactions, scopes: ownedScopes(catalog, rules.properties) }, error: null };
+    const custom = authored(rules, catalog);
+    return { plan: { ...compile(useStore.getState().circle, catalog), laws, reactions: [...rules.reactions, ...custom.reactions], operations: custom.operations, scopes: ownedScopes(catalog, rules.properties) }, error: null };
   }
   catch (e) { return { plan: { nodes: [], links: [] }, error: (e as Error).message }; }
 };

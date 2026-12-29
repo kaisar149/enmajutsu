@@ -9,21 +9,29 @@ const ARITY: Record<string, number> = { '+': 2, '-': 2, '*': 2, '/': 2, min: 2, 
 const START: Expression = { format: 'enmajutsu-expression', version: 1, inputs: [{ name: 'power', meaning: '', value: 2 }], output: { meaning: '' }, expr: ['*', 'power', 2], tests: [] };
 const load = (): Expression => { try { const d = JSON.parse(localStorage.getItem(KEY) ?? '') as Expression; expressionProblem(d); return d; } catch { return START; } };
 
-function Node({ e, names, values, set }: { e: Expr; names: string[]; values: Record<string, number>; set: (e: Expr) => void }) {
-  const kind = typeof e === 'number' ? '#' : typeof e === 'string' ? `$${e}` : e[0];
-  const pick = (k: string) => set(k === '#' ? 0 : k.startsWith('$') ? k.slice(1) : ([k, ...Array.from({ length: ARITY[k]! }, (_, i) => (i ? 0 : e))] as Expr));
+/** A part may be negative on the way to a positive result, so show the number rather than a failure. */
+function peek(e: Expr, values: Record<string, number>) {
   const r = evaluatePart(e, values);
+  if (r.failed !== 'result is below zero') return r;
+  const flipped = evaluatePart(['-', 0, e], values);
+  return flipped.value === undefined ? r : { value: -flipped.value, failed: '' };
+}
+
+export function Node({ e, names, values, set }: { e: Expr; names: string[]; values: Record<string, number>; set: (e: Expr) => void }) {
+  const kind = typeof e === 'number' ? '#' : typeof e === 'string' ? `$${e}` : e[0];
+  const pick = (k: string) => set(k === 'as' ? ['as', 'scalar', e] : k === '#' ? 0 : k.startsWith('$') ? k.slice(1) : ([k, ...Array.from({ length: ARITY[k]! }, (_, i) => (i ? 0 : e))] as Expr));
+  const r = peek(e, values);
   return (
     <div className="node">
       <select aria-label="Node kind" value={kind} onChange={(x) => pick(x.target.value)}>
         <option value="#">number</option>
         {names.map((n) => <option key={n} value={`$${n}`}>input {n}</option>)}
         {Object.keys(ARITY).map((o) => <option key={o}>{o}</option>)}
-        {kind === 'as' && <option>as</option>}
+        <option value="as">convert meaning</option>
       </select>
       {typeof e === 'number' && <input type="number" aria-label="Number" value={e} onChange={(x) => set(Number(x.target.value))} />}
       <output>{r.failed || `= ${r.value}`}</output>
-      {Array.isArray(e) && e.slice(1).map((c, i) => (e[0] === 'as' && i === 0 ? <span key={i}>{String(c)}</span> :
+      {Array.isArray(e) && e.slice(1).map((c, i) => (e[0] === 'as' && i === 0 ? <input key={i} aria-label="Meaning to convert to" list="meanings" value={String(c)} onChange={(x) => set(['as', x.target.value, e[2]!])} /> :
         <Node key={i} e={c as Expr} names={names} values={values} set={(n) => set(e.map((old, j) => (j === i + 1 ? n : old)) as Expr)} />))}
     </div>
   );

@@ -15,7 +15,7 @@ import { connectionProblem } from './graph';
 import type { Catalog } from './registry';
 
 export const PROJECT_FORMAT = 'enmajutsu-project';
-export const PROJECT_VERSION = 3;
+export const PROJECT_VERSION = 5;
 
 export interface Project {
   format: typeof PROJECT_FORMAT;
@@ -44,6 +44,10 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (d) => ({ ...d, world: {}, laws: [] }),
   // Version 3 pins built-in rules, and custom definitions must state scope and unit.
   2: (d) => ({ ...d, rules: structuredClone(rulesV1), definitions: isRecord(d.definitions) ? withScopeAndUnit(d.definitions) : d.definitions }),
+  // Version 4 allows a domain to carry a colour. Older files need no change.
+  3: (d) => d,
+  // Version 5 allows authored interactions and pins them. Older files have none.
+  4: (d) => d,
 };
 
 function withScopeAndUnit(definitions: Record<string, unknown>): Record<string, unknown> {
@@ -114,7 +118,7 @@ const project = object({
   uses: object({ domains: list(ref), properties: list(ref), operations: list(ref), runes: list(ref) }),
   definitions: definitionPackage,
   circles: list(circle),
-  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), rules: object({ laws: list(text), reactions: list(reaction), properties: list(ref) }), experiments: none, discoveries: none,
+  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), rules: object({ laws: list(text), reactions: list(reaction), properties: list(ref) }, { interactions: list(ref) }), experiments: none, discoveries: none,
 });
 
 const unique = (items: readonly { id: string }[], where: string) => {
@@ -186,6 +190,7 @@ export function loadProjectDetailed(source: string, catalog: Catalog): DetailedR
       for (const u of p.uses[kind]) if (!scratch[kind].get(u.id, u.version)) fail('uses', `needs ${kind} ${u.id}@${u.version}, which is not available`);
     }
     for (const u of p.rules.properties) if (!scratch.properties.get(u.id, u.version)) fail('rules', `needs property ${u.id}@${u.version}, which is not available`);
+    for (const u of p.rules.interactions ?? []) if (!scratch.interactions.get(u.id, u.version)) fail('rules', `needs interaction ${u.id}@${u.version}, which is not available`);
     const vocab = lawVocabulary(scratch, p.rules.properties);
     p.rules.laws.forEach((t) => parseLaw(t, vocab));
     // A half-written law may be saved switched off; an enabled one must parse.

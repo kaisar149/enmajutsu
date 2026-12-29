@@ -41,8 +41,8 @@ const operation: Check = (v, p) => {
 
 const domain = object({
   id, version, name: text, description: text, properties: list(ref), operations: list(ref), laws: list(id), compatibleDomains: list(id),
-  interactions: list(object({ id, withDomain: id, description: text })), tags: list(text), author: text,
-});
+  interactions: list(object({ id, withDomain: id, description: text }, { version })), tags: list(text), author: text,
+}, { colour: matching(/^#[0-9a-fA-F]{6}$/, 'a colour like #8fb8e6') });
 
 const rune = object({
   id, version, name: text, category: text, description: text,
@@ -54,4 +54,12 @@ const rune = object({
   operations: list(ref),
 });
 
-export const definitionPackage = object({ domains: list(domain), properties: list(property), operations: list(operation), runes: list(rune) });
+const interaction = object(
+  { id, version, name: text, priority: num, participants: list(id), product: (v, p) => { if (v !== '') id(v, p); }, steps: (v, p) => { if (!Array.isArray(v)) fail(p, 'expected a list'); } },
+  { domains: list(id), requires: list(ref), laws: list(text), operations: list(ref), onFail: oneOf('pass', 'dissipate'), onConflict: oneOf('reject', 'yield') },
+);
+
+export const definitionPackage = object(
+  { domains: list(domain), properties: list(property), operations: list(operation), runes: list(rune) },
+  { interactions: list(interaction) },
+);

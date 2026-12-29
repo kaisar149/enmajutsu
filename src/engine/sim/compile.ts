@@ -4,6 +4,7 @@ import type { Catalog } from '../registry';
 import type { Reaction } from '../interaction';
 import type { Owned } from '../world';
 import type { Law } from '../laws/law';
+import type { Step } from '../../model/program';
 import { byCode } from './packet';
 
 export const TICKS_PER_SECOND = 60;
@@ -18,6 +19,8 @@ export interface PlanNode {
   params: Record<string, number>;
   /** Domains of this rune and of everything that feeds it. */
   domains: string[];
+  /** This rune and every rune that feeds it. */
+  feeds: string[];
 }
 export interface PlanLink {
   id: string;
@@ -29,7 +32,7 @@ export interface PlanLink {
   /** Ticks in transit. At least one, so no loop can run within a single tick. */
   ticks: number;
 }
-export interface Plan { nodes: PlanNode[]; links: PlanLink[]; laws?: Law[]; reactions?: Reaction[]; scopes?: Record<string, Owned> }
+export interface Plan { nodes: PlanNode[]; links: PlanLink[]; laws?: Law[]; reactions?: Reaction[]; operations?: Record<string, Step[]>; scopes?: Record<string, Owned> }
 
 export const LIMITS = { nodes: 500, links: 2000, inFlight: 20000, eventsPerTick: 1000, delayTicks: 3600, intensity: 1e12 } as const;
 
@@ -48,6 +51,7 @@ export function compile(circle: MagicCircle, catalog: Catalog): Plan {
       behaviour: b,
       params: Object.fromEntries(Object.entries(r.configuration).flatMap(([k, v]) => (typeof v === 'number' ? [[k, Math.round(v * UNIT)]] : []))),
       domains: [...new Set(def.operations.map((o) => catalog.operations.get(o.id, o.version)!.domain))],
+      feeds: [r.id],
       element: def.ports.find((p) => p.type === 'energy' && p.direction === 'output')?.acceptedElements?.[0] ?? 'raw',
     };
   }).sort((a, b) => byCode(a.id, b.id));
@@ -68,9 +72,10 @@ export function compile(circle: MagicCircle, catalog: Catalog): Plan {
     changed = false;
     for (const l of links) {
       const from = byId.get(l.from)!, to = byId.get(l.to)!;
+      for (const x of from.feeds) if (!to.feeds.includes(x)) { to.feeds.push(x); changed = true; }
       for (const d of from.domains) if (!to.domains.includes(d)) { to.domains.push(d); changed = true; }
     }
   }
-  nodes.forEach((n) => n.domains.sort(byCode));
+  nodes.forEach((n) => { n.domains.sort(byCode); n.feeds.sort(byCode); });
   return { nodes, links: links.sort((a, b) => byCode(a.id, b.id)) };
 }

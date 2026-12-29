@@ -102,7 +102,7 @@ function Toast() {
   const { undo, dismissToast } = useStore.getState();
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(dismissToast, toast.undo ? 5000 : 9000);
+    const timer = window.setTimeout(dismissToast, toast.undo || toast.restore ? 5000 : 9000);
     return () => window.clearTimeout(timer);
   }, [toast, dismissToast]);
   return (
@@ -110,7 +110,7 @@ function Toast() {
       {toast && (
         <div className="toast">
           {toast.message}
-          {toast.undo && <button onClick={undo}>Undo</button>}
+          {(toast.undo || toast.restore) && <button onClick={() => { if (toast.restore) { toast.restore(); dismissToast(); } else undo(); }}>Undo</button>}
         </div>
       )}
     </div>

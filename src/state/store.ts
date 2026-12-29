@@ -14,7 +14,8 @@ export type Tool = 'select' | 'line' | 'path';
 
 export const selectedRunes = (s: Selection): string[] => (s?.kind === 'rune' ? [s.id] : s?.kind === 'runes' ? s.ids : []);
 const runeSelection = (ids: string[]): Selection => (ids.length > 1 ? { kind: 'runes', ids } : ids.length ? { kind: 'rune', id: ids[0]! } : null);
-export interface Toast { id: number; message: string; undo: boolean }
+/** `restore` undoes something outside the circle's own history. */
+export interface Toast { id: number; message: string; undo: boolean; restore?: () => void }
 
 interface State {
   circle: MagicCircle;
@@ -48,7 +49,7 @@ interface State {
   newCircle: (templateId: string) => void;
   setSnap: (s: Partial<SnapSettings>) => void;
   toggleLayer: (layer: 'geometry' | 'circuit') => void;
-  notify: (message: string, undo?: boolean) => void;
+  notify: (message: string, undo?: boolean, restore?: () => void) => void;
   dismissToast: () => void;
 }
 
@@ -162,6 +163,6 @@ export const useStore = create<State>()((set, get) => ({
   },
   setSnap: (s) => set({ snap: { ...get().snap, ...s } }),
   toggleLayer: (layer) => set({ show: { ...get().show, [layer]: !get().show[layer] } }),
-  notify: (message, undo = false) => set({ toast: { id: (get().toast?.id ?? 0) + 1, message, undo } }),
+  notify: (message, undo = false, restore) => set({ toast: { id: (get().toast?.id ?? 0) + 1, message, undo, restore } }),
   dismissToast: () => set({ toast: null }),
 }));

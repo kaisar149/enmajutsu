@@ -165,3 +165,22 @@
 .category[data-drop="before"]::after { top: -5px; }
 .category[data-drop="after"]::after { bottom: -5px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.domain-form { display: grid; gap: 10px; max-width: 520px; }
+.domain-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.domain-form :is(input, textarea) { font-size: 13px; }
+.domain-form .name { font: 15px var(--serif); }
+.domain-form input[type="color"] { width: 48px; height: 28px; padding: 2px; }
+.domain-form [aria-invalid="true"] { border-color: var(--danger-line); }
+.domain-form ul { margin: 0; padding-left: 18px; }
+.properties { display: grid; gap: 8px; }
+.property { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.property-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-items: start; }
+.property-grid :is(input, select) { width: 100%; }
+.domain-form .check { display: flex; align-items: center; gap: 6px; }
+.field-error { font-size: 12px; color: var(--danger-ink); }
+.operation h4 { margin: 4px 0 0; font: 600 13px var(--serif); }
+.operation .expression-node, .operation .node { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.operation .node > .node { flex-basis: 100%; margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
+.operation output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.operation input[type="number"] { width: 90px; }
+.btn:disabled { opacity: .35; cursor: default; }
