@@ -10,6 +10,6 @@ it('keeps laws through save and load', () => {
 });
 it('migrates a version 1 file', () => {
   const r = load({ ...make(), version: 1, world: {}, laws: [] });
-  expect(r.ok && [r.project.version, r.project.laws]).toEqual([2, []]);
+  expect(r.ok && [r.project.version, r.project.laws]).toEqual([3, []]);
 });
 it('rejects an enabled invalid law', () => expect(load({ ...make(), laws: [{ text: 'nonsense', on: true }] }).ok).toBe(false));

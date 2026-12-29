@@ -45,7 +45,8 @@
       "maximum": 20000,
       "mutable": true,
       "description": "Vibrations each second.",
-      "unit": "Hz"
+      "unit": "Hz",
+      "scope": "rune"
     },
     {
       "id": "resonance.tone-name",
@@ -56,7 +57,8 @@
       "domain": "resonance",
       "defaultValue": "A",
       "mutable": true,
-      "description": "A name for the tone."
+      "description": "A name for the tone.",
+      "scope": "rune"
     }
   ],
   "operations": [

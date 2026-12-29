@@ -139,6 +139,10 @@ export function App() {
   useShortcuts(section === 'Circle');
   useClock();
   const [mode, setMode] = useState<'2D' | '3D' | 'Split'>('2D');
+  const panels = {
+    left: { pinned: libraryPin ?? wide, onPin: setLibraryPin },
+    right: { pinned: inspectorPin ?? wide, onPin: setInspectorPin },
+  };
   const go = (next: Section) => { setTool('select'); setSection(next); };
 
   const rename = (value: string) => {
@@ -149,9 +153,9 @@ export function App() {
   return (
     <div className="app">
       <header className="menubar"><span className="brand">enMajutsu</span><FileActions /><span className="spacer" /><Appearance /></header>
-      {section === 'Domains' ? <Domains /> : section === 'Laws' ? <Laws /> : section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
+      {section === 'Domains' ? <Domains panels={panels} /> : section === 'Laws' ? <Laws panels={panels} /> : section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
         <div className="workspace">
-          <SidePanel side="left" label="Rune library" pinned={libraryPin ?? wide} onPin={setLibraryPin}><Library /></SidePanel>
+          <SidePanel side="left" label="Rune library" {...panels.left}><Library /></SidePanel>
           <main className="centre">
           <div className="toolbar">
             <input
@@ -209,7 +213,7 @@ export function App() {
             </div>
             <Dock open={dock ?? true} onToggle={() => setDock(!(dock ?? true))} />
           </main>
-          <SidePanel side="right" label="Inspector" pinned={inspectorPin ?? wide} onPin={setInspectorPin}><Inspector /></SidePanel>
+          <SidePanel side="right" label="Inspector" {...panels.right}><Inspector /></SidePanel>
         </div>
       )}
       <nav className="tabbar" aria-label="Workshops">

@@ -1,7 +1,13 @@
 /** The versioned project file (brief §18): validation, migration, save and load. */
+// The built-in rules as they stood for version 2 files. Frozen: never edit them to match newer built-ins.
+import rulesV1 from '../model/definitions/rules-v1.json';
+import { UNIT_PATTERN, UNKNOWN_UNIT } from '../model/units';
 import { definitionPackage, ref } from '../model/definitionSchema';
-import { bool, fail, id, isRecord, isStorage, list, num, object, oneOf, text, version, SchemaError, type Check } from '../model/schema';
+import { bool, fail, id, isRecord, isStorage, list, num, object, oneOf, text, version, type Check } from '../model/schema';
 import type { DefinitionPackage, MagicCircle, Ref } from '../model/types';
+import { reactionProblem, type Reaction } from './interaction';
+import { currentRules, pinned, type Rules } from './rules';
+import { diagnostic, fromError, type Diagnostic } from './diagnostics';
 import { parseLaw } from './laws/law';
 import { lawVocabulary } from './laws/vocab';
 import { BOUNDS } from './geometry';
@@ -9,7 +15,7 @@ import { connectionProblem } from './graph';
 import type { Catalog } from './registry';
 
 export const PROJECT_FORMAT = 'enmajutsu-project';
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 
 export interface Project {
   format: typeof PROJECT_FORMAT;
@@ -24,6 +30,8 @@ export interface Project {
   /** No profile means the file predates laws. */
   world: { profile?: string };
   laws: { text: string; on: boolean }[];
+  /** Built-in behaviour as it was when saved, so later releases of the app cannot change it. */
+  rules: Rules;
   // Experiments and discoveries gain schemas with their stages.
   experiments: never[];
   discoveries: never[];
@@ -34,7 +42,19 @@ export type Migration = (data: Record<string, unknown>) => Record<string, unknow
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   // Version 2 stores the world profile and laws. Version 1 had neither.
   1: (d) => ({ ...d, world: {}, laws: [] }),
+  // Version 3 pins built-in rules, and custom definitions must state scope and unit.
+  2: (d) => ({ ...d, rules: structuredClone(rulesV1), definitions: isRecord(d.definitions) ? withScopeAndUnit(d.definitions) : d.definitions }),
 };
+
+function withScopeAndUnit(definitions: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(definitions.properties)) return definitions;
+  const upgrade = (p: Record<string, unknown>) => {
+    const readable = typeof p.unit === 'string' && UNIT_PATTERN.test(p.unit);
+    const { unit, ...rest } = p;
+    return { scope: 'rune', ...rest, ...(readable ? { unit } : p.type === 'number' || unit !== undefined ? { unit: UNKNOWN_UNIT } : {}) };
+  };
+  return { ...definitions, properties: definitions.properties.map((p: unknown) => (isRecord(p) ? upgrade(p) : p)) };
+}
 
 export function migrate(data: unknown, migrations = MIGRATIONS, target = PROJECT_VERSION): Record<string, unknown> {
   if (!isRecord(data) || data.format !== PROJECT_FORMAT) return fail('', 'not an enMajutsu project');
@@ -82,13 +102,19 @@ const circle = object({
   groups: list(object({ id, runeIds: list(id) })),
   settings: object({ simulationSpeed: num, containmentEnabled: bool }),
 });
+const reactionShape = object({ id, version, name: text, priority: num, participants: list(id), product: id, steps: (v, path) => { if (!Array.isArray(v)) fail(path, 'expected a list'); } });
+const reaction: Check = (v, path) => {
+  reactionShape(v, path);
+  const problem = reactionProblem(v as Reaction);
+  if (problem) fail(path, problem);
+};
 const none: Check = (v, p) => { if (!Array.isArray(v) || v.length) fail(p, 'not supported by this version'); };
 const project = object({
   format: oneOf(PROJECT_FORMAT), version, id, name: text,
   uses: object({ domains: list(ref), properties: list(ref), operations: list(ref), runes: list(ref) }),
   definitions: definitionPackage,
   circles: list(circle),
-  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), experiments: none, discoveries: none,
+  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), rules: object({ laws: list(text), reactions: list(reaction), properties: list(ref) }), experiments: none, discoveries: none,
 });
 
 const unique = (items: readonly { id: string }[], where: string) => {
@@ -131,65 +157,50 @@ function usedBy(circles: readonly MagicCircle[], catalog: Catalog): Project['use
   return { domains: sorted(found.domains), properties: sorted(found.properties), operations: sorted(found.operations), runes: sorted(found.runes) };
 }
 
-export function createProject(circles: MagicCircle[], catalog: Catalog, meta: { id: string; name: string }, rules: Pick<Project, 'world' | 'laws'> = { world: {}, laws: [] }): Project {
+export function createProject(circles: MagicCircle[], catalog: Catalog, meta: { id: string; name: string }, rules: Pick<Project, 'world' | 'laws'> & { rules?: Rules } = { world: {}, laws: [] }): Project {
   return {
     format: PROJECT_FORMAT, version: PROJECT_VERSION, id: meta.id, name: meta.name,
     uses: usedBy(circles, catalog), definitions: catalog.customDefinitions(),
-    circles, ...rules, experiments: [], discoveries: [],
+    circles, world: rules.world, laws: rules.laws, rules: rules.rules ? pinned(rules.rules, catalog) : currentRules(catalog),
+    experiments: [], discoveries: [],
   };
 }
 
 export const serialiseProject = (p: Project): string => `${JSON.stringify(p, null, 2)}\n`;
 
 export type LoadResult = { ok: true; project: Project } | { ok: false; reason: string };
-
-// A half-written law may be saved switched off; an enabled one must parse.
-const parseLawSafely = (catalog: Catalog) => (l: { text: string; on: boolean }) => { if (l.on) parseLaw(l.text, lawVocabulary(catalog)); };
+type DetailedResult = { ok: true; project: Project; diagnostics: [] } | { ok: false; reason: string; diagnostics: Diagnostic[] };
 
 /**
- * Reads a project file and registers its definitions in `catalog`. Pass a scratch catalog to
- * check a file without side effects.
+ * Reads a project file. Everything is checked against a copy of `catalog` first; the file's
+ * definitions are registered only if all of it is acceptable.
  */
-export function loadProject(source: string, catalog: Catalog): LoadResult {
+export function loadProjectDetailed(source: string, catalog: Catalog): DetailedResult {
   try {
     const data = migrate(JSON.parse(source));
     project(data, '');
     const p = data as unknown as Project;
-    catalog.load(p.definitions);
+    const scratch = catalog.fork();
+    scratch.load(p.definitions);
     for (const kind of ['domains', 'properties', 'operations', 'runes'] as const) {
-      for (const u of p.uses[kind]) if (!catalog[kind].get(u.id, u.version)) fail('uses', `needs ${kind} ${u.id}@${u.version}, which is not available`);
+      for (const u of p.uses[kind]) if (!scratch[kind].get(u.id, u.version)) fail('uses', `needs ${kind} ${u.id}@${u.version}, which is not available`);
     }
-    p.laws.forEach(parseLawSafely(catalog));
-    p.circles.forEach((c) => checkCircle(c, catalog));
-    return { ok: true, project: p };
+    for (const u of p.rules.properties) if (!scratch.properties.get(u.id, u.version)) fail('rules', `needs property ${u.id}@${u.version}, which is not available`);
+    const vocab = lawVocabulary(scratch, p.rules.properties);
+    p.rules.laws.forEach((t) => parseLaw(t, vocab));
+    // A half-written law may be saved switched off; an enabled one must parse.
+    p.laws.forEach((l) => { if (l.on) parseLaw(l.text, vocab); });
+    p.circles.forEach((c) => checkCircle(c, scratch));
+    catalog.load(p.definitions);
+    return { ok: true, project: p, diagnostics: [] };
   } catch (e) {
-    if (e instanceof SchemaError) return { ok: false, reason: e.message };
-    if (e instanceof SyntaxError) return { ok: false, reason: 'The file is not valid JSON.' };
-    return { ok: false, reason: e instanceof Error ? e.message : 'The file could not be read.' };
+    const error = e instanceof SyntaxError ? diagnostic('project.invalid_json', 'project', 'The file is not valid JSON.', 'Choose a complete, valid project file.')
+      : fromError(e);
+    return { ok: false, reason: error.explanation, diagnostics: [error] };
   }
 }
 
-/** Structured companion to loadProject; callers can render diagnostics without parsing prose. */
-export function loadProjectDetailed(source: string, catalog: Catalog):
-  | { ok: true; project: Project; diagnostics: [] }
-  | { ok: false; reason: string; diagnostics: import('./diagnostics').Diagnostic[] } {
-  const result = loadProject(source, catalog);
-  if (result.ok) return { ...result, diagnostics: [] };
-  // Keep the legacy reason for existing callers while exposing a stable code and next step.
-  return { ...result, diagnostics: [importDiagnostic(result.reason)] };
-}
-
-function importDiagnostic(reason: string): import('./diagnostics').Diagnostic {
-  // Kept local to avoid changing the long-standing LoadResult wire shape.
-  const lower = reason.toLowerCase();
-  const code = lower.includes('unknown') || lower.includes('not available') ? 'reference.unresolved'
-    : lower.includes('newer') || lower.includes('migration') ? 'project.version_unsupported'
-    : lower.includes('json') ? 'project.invalid_json' : 'project.validation_failed';
-  return {
-    code, severity: 'error', location: 'project', explanation: reason,
-    remediation: code === 'reference.unresolved' ? 'Include or install the exact definition version referenced by this project.'
-      : code === 'project.version_unsupported' ? 'Use a compatible app version or provide the required migration.'
-      : code === 'project.invalid_json' ? 'Choose a complete, valid project JSON file.'
-      : 'Correct the reported project or definition issue and try loading it again.',
-  };
+export function loadProject(source: string, catalog: Catalog): LoadResult {
+  const result = loadProjectDetailed(source, catalog);
+  return result.ok ? { ok: true, project: result.project } : { ok: false, reason: result.reason };
 }

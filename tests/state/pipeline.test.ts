@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as graph from '../../src/engine/graph';
 import { run } from '../../src/engine/sim/simulate';
 import { createCircle } from '../../src/engine/templates';
+import { useLaws } from '../../src/state/laws';
 import { useSim } from '../../src/state/sim';
 import { catalog, useStore } from '../../src/state/store';
 
@@ -52,4 +53,22 @@ describe('property ownership', () => {
     expect(state.tick).toBe(1200);
     expect(region.local).toBeGreaterThan(1200 * 1000);
   });
+});
+
+describe('causal records', () => {
+  it('records every entity, region and resource write', () => {
+    const changed = release('life', 'time').records.filter((r) => r.action === 'stored').flatMap((r) => r.changes.map((c) => c.property));
+    for (const p of ['entity-1.growth', 'region-1.time', 'region-1.rate', 'resource.growth.created']) expect(changed).toContain(p);
+  });
+  it('records what a reaction changed', () => {
+    const made = release('fire', 'water').records.find((r) => r.changes.some((c) => c.property === 'composition.steam'))!;
+    expect(made.changes.map((c) => c.property)).toContain('temperature');
+  });
+});
+
+it('records the energy a law charges', () => {
+  useLaws.setState({ entries: [{ text: 'LAW: Toll\nSCOPE: world\nTHEN: intensity *= 1\nCOST: energy = 2', on: true }] });
+  const { records } = release('fire');
+  expect(records.some((r) => r.action === 'transformed' && r.cost === 2000 && r.laws.includes('Toll'))).toBe(true);
+  useLaws.setState({ entries: [] });
 });

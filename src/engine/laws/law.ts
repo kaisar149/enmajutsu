@@ -94,19 +94,26 @@ export function applyLaws(laws: Law[], input: Values, composition: Record<string
   // Declared properties start at their defaults for each release; the clock never changes.
   const defaults: Vocab = Object.assign({}, ...laws.map((l) => l.vocab));
   const v = { ...defaults, ...input } as Bag, made: string[] = [], applied: string[] = [];
+  // Only what a law set or a limit moved counts as written; defaults are just starting values.
+  const written = new Set<string>();
   for (const law of orderLaws(laws)) {
     if (!law.domains.every((d) => present.includes(d))) continue;
     if (!law.when.every((c) => ('element' in c ? (composition[c.element] ?? 0) > 0 : test(run(c.left, v), c.op, run(c.right, v))))) continue;
     for (const e of law.then) {
       const x = run(e.value, v);
+      written.add(e.prop);
       v[e.prop] = clamp(e.prop, e.op === '=' ? x : e.op === '+=' ? v[e.prop]! + x : e.op === '-=' ? v[e.prop]! - x : Math.floor((v[e.prop]! * x) / 1000));
     }
-    for (const l of law.limit) v[l.prop] = clamp(l.prop, (l.op === '<=' ? Math.min : Math.max)(v[l.prop]!, run(l.value, v)));
+    for (const l of law.limit) {
+      const next = clamp(l.prop, (l.op === '<=' ? Math.min : Math.max)(v[l.prop]!, run(l.value, v)));
+      if (next !== v[l.prop]) written.add(l.prop);
+      v[l.prop] = next;
+    }
     if (law.make) made.push(law.make);
     const cost = Math.max(0, run(law.cost, v));
     applied.push(law.name);
-    if (cost > v.quantity) return { v, applied, made, failed: 'cost' };
+    if (cost > v.quantity) return { v, applied, made, written, failed: 'cost' };
     v.quantity -= cost;
   }
-  return { v, applied, made, failed: applied.length && v.stability < 250 ? 'unstable' : '' };
+  return { v, applied, made, written, failed: applied.length && v.stability < 250 ? 'unstable' : '' };
 }

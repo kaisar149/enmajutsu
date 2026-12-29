@@ -1,5 +1,7 @@
 # enMajutsu handoff
 
+**Latest: gate fixes.** Project version 3, expression publishing, unit checks. See `docs/stage-gate-fixes.md`.
+
 **Latest: roadmap 7.7.** `engine/diagnostics.ts`, `engine/dependencies.ts`, transactional `Catalog.load()`, and structured `loadProjectDetailed()`. See `docs/stage-7.7.md` for scope and the domain-version boundary.
 
 **Roadmap 7.6.** `engine/world.ts`, `docs/state-model.md`.

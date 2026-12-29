@@ -32,9 +32,10 @@ export interface PropertyDefinition {
   /** What the value means. Equal storage types are not interchangeable if this differs. */
   semantic: string;
   domain: string;
+  /** Required for numbers. */
   unit?: string;
-  /** Which object holds the value. Left out, it is the rune. */
-  scope?: PropertyScope;
+  /** Which object holds the value. */
+  scope: PropertyScope;
   defaultValue: PropertyValue;
   minimum?: number;
   maximum?: number;

@@ -1,4 +1,4 @@
-import { meaningProblem } from '../model/meaning';
+import { meaningProblem, SLOT_UNIT } from '../model/meaning';
 import { fromError, type Diagnostic } from './diagnostics';
 /** Versioned definition registries. Old versions stay registered so old circles keep their meaning. */
 import { definitionPackage } from '../model/definitionSchema';
@@ -31,6 +31,12 @@ export class Registry<T extends Ref> {
     const versions = this.defs.get(id);
     if (!versions) return undefined;
     return versions.get(version ?? Math.max(...versions.keys()));
+  }
+
+  /** Takes another registry's contents, so references already held to this one stay current. */
+  adopt(other: Registry<T>): void {
+    this.defs.clear();
+    for (const [id, versions] of other.defs) this.defs.set(id, versions);
   }
 
   /** Latest version of every definition, in registration order. */
@@ -75,11 +81,18 @@ export class Catalog {
     const staged = new Catalog(this.builtIn ? [this.builtIn] : []);
     staged.add(this.custom, staged.custom);
     staged.add(pack, staged.custom);
-    this.domains = staged.domains;
-    this.properties = staged.properties;
-    this.operations = staged.operations;
-    this.runes = staged.runes;
+    this.domains.adopt(staged.domains);
+    this.properties.adopt(staged.properties);
+    this.operations.adopt(staged.operations);
+    this.runes.adopt(staged.runes);
     this.custom = staged.custom;
+  }
+
+  /** A separate catalog with the same contents, for trying something out. */
+  fork(): Catalog {
+    const copy = new Catalog([this.builtIn]);
+    copy.load(this.custom);
+    return copy;
   }
 
   loadDetailed(pack: unknown): { ok: true } | { ok: false; diagnostics: Diagnostic[] } {
@@ -143,6 +156,7 @@ export class Catalog {
     for (const p of fresh.properties) {
       needDomain(p.domain, `property ${p.id}`);
       checkDefault(p, `property ${p.id}`);
+      if (p.type === 'number' && p.unit === undefined) fail(`property ${p.id}`, 'a number needs a unit; use "1" if it has none');
     }
     for (const o of fresh.operations) {
       needDomain(o.domain, `operation ${o.id}`);
@@ -159,16 +173,17 @@ export class Catalog {
       r.operations.forEach((o) => needOperation(o, `rune ${r.id}`));
       for (const o of r.operations) {
         const op = (fresh.operations.find((x) => x.id === o.id && x.version === o.version) ?? this.operations.get(o.id, o.version))!;
-        const meanings: Record<string, string> = {};
+        const meanings: Record<string, string> = {}, units: Record<string, string> = {};
         for (const need of op.behaviour ? op.requiredProperties : []) {
           const use = r.properties.find((p) => p.id === need.id);
           if (!use || this.property(use, fresh, `rune ${r.id}`).type !== 'number') fail(`rune ${r.id}`, `${o.id} needs a number property called ${need.id}`);
           const property = this.property(use!, fresh, `rune ${r.id}`);
           if ((property.scope ?? 'rune') !== 'rune') fail(`rune ${r.id}`, `${o.id} cannot read ${need.id}, which belongs to the ${property.scope}`);
           meanings[need.id] = property.semantic;
+          if (property.unit !== undefined) units[need.id] = property.unit;
         }
         const b = op.behaviour;
-        const problem = b && meaningProblem(b.steps ?? [], [b.source, b.capacity, b.report, b.fire], meanings);
+        const problem = b && meaningProblem(b.steps ?? [], [b.source, b.capacity, b.report, b.fire], meanings, units, [SLOT_UNIT.source, SLOT_UNIT.capacity]);
         if (problem) fail(`rune ${r.id}`, `${o.id}: ${problem}`);
       }
       scratch.register(this.resolve(r, fresh));

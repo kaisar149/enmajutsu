@@ -16,14 +16,14 @@ export const stabilityLevel = (s: number): StabilityLevel => (s >= 750 ? 'high' 
 export type EventType = 'threshold-reached' | 'trigger-activated' | 'energy-released' | 'overload' | 'stability-failure' | 'limit-exceeded';
 export interface SimEvent {
   /** What the laws produced. */
-  note?: string; tick: number; type: EventType; runeId: string; quantity?: number; composition?: Record<string, number>; intensity?: number; cause: number }
+  note?: string; tick: number; type: EventType; runeId: string; quantity?: number; composition?: Record<string, number>; intensity?: number; temperature?: number; frequency?: number; cause: number }
 
 export interface CausalRecord {
   id: number;
   tick: number;
   runeId: string;
   operationId: string;
-  action: 'produced' | 'sent' | 'arrived' | 'transformed' | 'rejected' | 'released' | 'dissipated' | 'overflowed' | 'sensed' | 'event';
+  action: 'produced' | 'sent' | 'arrived' | 'transformed' | 'rejected' | 'released' | 'dissipated' | 'overflowed' | 'sensed' | 'stored' | 'event';
   changes: { property: string; from: number; to: number }[];
   /** Energy consumed, in thousandths. */
   cost: number;
@@ -109,9 +109,12 @@ export function step(plan: Plan, previous: SimState): TickResult {
   };
   const hold = (node: PlanNode, packet: EnergyPacket, cause: number) => {
     const s = state.nodes[node.id]!;
-    const before = s.held.quantity;
+    const before = s.held;
     s.held = mix(s.held, { ...packet, causes: [cause] });
-    records[cause - records[0]!.id]!.changes.push({ property: 'quantity', from: before, to: s.held.quantity });
+    const { changes } = records[cause - records[0]!.id]!;
+    changes.push({ property: 'quantity', from: before.quantity, to: s.held.quantity });
+    // An empty rune has no stability to change from.
+    if (before.quantity && before.stability !== s.held.stability) changes.push({ property: 'stability', from: before.stability, to: s.held.stability });
   };
 
   // Deliveries due now. Transformations (5) and storage limits (6) apply on arrival.
@@ -133,6 +136,7 @@ export function step(plan: Plan, previous: SimState): TickResult {
     if (b?.steps) {
       const effect = runProgram(b.steps, packet, node.params);
       const changes = Object.entries(effect.writes).map(([property, to]) => ({ property, from: packet[property as 'intensity'], to }));
+      if (effect.consumed) changes.push({ property: 'quantity', from: packet.quantity, to: packet.quantity - effect.consumed });
       // A failed program changes nothing: the energy passes on as it arrived.
       cause = record(node, effect.failed ? 'rejected' : 'transformed', {
         cost: effect.consumed, causes: packet.causes, constraints: effect.failed ? [effect.failed] : effect.capped, changes,
@@ -227,7 +231,12 @@ export function step(plan: Plan, previous: SimState): TickResult {
     if (reaction.outcomes.length) {
       state.reactions.push(...reaction.outcomes.map((o) => ({ ...o, tick: state.tick, node: node.id })));
       state.ledger.cost += reaction.consumed;
-      record(node, 'transformed', { causes: s.held.causes, cost: reaction.consumed, constraints: reaction.outcomes.map((o) => `${o.id}: ${o.status} ${o.reason}`.trim()) });
+      const changes = (['quantity', 'intensity', 'stability', 'temperature', 'frequency'] as const)
+        .map((property) => ({ property: property as string, from: s.held[property], to: reaction.packet[property] }));
+      for (const element of new Set([...Object.keys(s.held.composition), ...Object.keys(reaction.packet.composition)])) {
+        changes.push({ property: `composition.${element}`, from: s.held.composition[element] ?? 0, to: reaction.packet.composition[element] ?? 0 });
+      }
+      record(node, 'transformed', { causes: s.held.causes, cost: reaction.consumed, changes: changes.filter((c) => c.from !== c.to), constraints: reaction.outcomes.map((o) => `${o.id}: ${o.status} ${o.reason}`.trim()) });
       s.held = reaction.packet;
     }
     const { composition, causes } = s.held;
@@ -238,7 +247,9 @@ export function step(plan: Plan, previous: SimState): TickResult {
     const distorted = level === 'low' && !result.failed;
     const quantity = result.v.quantity - leak;
     const intensity = distorted ? Math.floor(result.v.intensity / 2) : result.v.intensity;
-    state.ledger.cost += s.held.quantity - result.v.quantity;
+    const spent = s.held.quantity - result.v.quantity;
+    state.ledger.cost += spent;
+    if (spent && !result.failed) record(node, 'transformed', { causes, cost: spent, laws: result.applied, changes: [{ property: 'quantity', from: s.held.quantity, to: result.v.quantity }] });
     if (result.failed) {
       state.ledger.dissipated += quantity;
       const lost = record(node, 'dissipated', { causes, cost: s.held.quantity, laws: result.applied, constraints: [result.failed] });
@@ -248,15 +259,19 @@ export function step(plan: Plan, previous: SimState): TickResult {
       continue;
     }
     state.ledger.released += quantity;
-    apply(state.world, 'entity-1', plan.scopes ?? {}, result.v as Partial<Record<string, number>>);
     if (leak) {
       state.ledger.dissipated += leak;
-      record(node, 'dissipated', { causes, cost: leak, constraints: ['leakage'] });
+      record(node, 'dissipated', { causes, cost: leak, constraints: ['leakage'], changes: [{ property: 'quantity', from: result.v.quantity, to: quantity }] });
     }
     const note = [...(leak ? [`leaked ${leak / 1000} E`] : []), ...(distorted ? ['distorted'] : []), ...reaction.outcomes.filter((o) => o.status === 'applied').map((o) => `made ${plan.reactions!.find((r) => r.id === o.id)!.product}`), ...result.made.map((m) => `made ${m}`), ...Object.entries(Object.assign({}, ...(plan.laws ?? []).map((l) => l.vocab)) as Record<string, number>)
-      .filter(([id, start]) => result.v[id as 'intensity'] !== start).map(([id]) => `${id} ${result.v[id as 'intensity'] / 1000}`)].join(', ');
-    const cause = record(node, 'released', { causes, cost: quantity, laws: result.applied, changes: [{ property: 'quantity', from: quantity, to: 0 }] });
-    if (s.open) emit(node, 'energy-released', [cause], { quantity, composition, intensity, note });
+      .filter(([id, start]) => result.written.has(id) && result.v[id as 'intensity'] !== start).map(([id]) => `${id} ${result.v[id as 'intensity'] / 1000}`)].join(', ');
+    const changes = [{ property: 'quantity', from: quantity, to: 0 }, ...[
+      { property: 'intensity', from: s.held.intensity, to: intensity }, { property: 'stability', from: s.held.stability, to: result.v.stability },
+    ].filter((c) => c.from !== c.to)];
+    const cause = record(node, 'released', { causes, cost: quantity, laws: result.applied, changes });
+    const stored = apply(state.world, 'entity-1', plan.scopes ?? {}, result.v as Partial<Record<string, number>>, result.written);
+    if (stored.length) record(node, 'stored', { causes: [cause], laws: result.applied, changes: stored });
+    if (s.open) emit(node, 'energy-released', [cause], { quantity, composition, intensity, temperature: s.held.temperature, frequency: s.held.frequency, note });
     s.held = empty();
     s.open = false;
   }

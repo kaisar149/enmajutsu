@@ -13,7 +13,7 @@ describe('Stage 7.7 diagnostics and dependency resolution', () => {
     };
     const result = loadProjectDetailed(JSON.stringify(project), createCatalog());
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.diagnostics[0]).toMatchObject({ code: 'reference.unresolved', severity: 'error', location: 'project' });
+    if (!result.ok) expect(result.diagnostics[0]).toMatchObject({ code: 'reference.unresolved', severity: 'error', location: 'uses' });
   });
 
   it('resolves exact versions and reports missing dependencies deterministically', () => {

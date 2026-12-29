@@ -43,18 +43,32 @@ export function advance(world: World, tick: number): void {
 
 export interface Owned { scope: 'entity' | 'region' | 'world'; rate?: boolean }
 
-/** Stores what a release produced on the target entity, its region, or the world. */
-export function apply(world: World, target: string, owned: Record<string, Owned>, values: Record<string, number | undefined>): void {
+export interface WorldChange { property: string; from: number; to: number }
+
+/**
+ * Stores what a release wrote on the target entity, its region, or the world, and returns every
+ * change made. A property no law wrote keeps its value, so a rate lasts until replaced.
+ */
+export function apply(world: World, target: string, owned: Record<string, Owned>, values: Record<string, number | undefined>, written: ReadonlySet<string>): WorldChange[] {
   const entity = world.entities[target]!;
   const region = world.regions[entity.region]!;
+  const changes: WorldChange[] = [];
+  const set = (object: Record<string, number>, key: string, to: number, property: string, start = 0) => {
+    const from = object[key] ?? start;
+    object[key] = to;
+    if (from !== to) changes.push({ property, from, to });
+  };
   for (const [id, { scope, rate }] of Object.entries(owned)) {
     const value = values[id];
-    if (value === undefined) continue;
+    if (value === undefined || !written.has(id)) continue;
     if (scope === 'entity') {
       // What happens to an entity adds up, and is accounted as a created resource.
-      entity.properties[id] = (entity.properties[id] ?? 0) + value;
-      (world.resources[id] ??= { unit: id, rule: 'created', created: 0, destroyed: 0 }).created += value;
-    } else (scope === 'region' ? region : world).properties[id] = value;
-    if (rate && scope === 'region') region.rate = value;
+      set(entity.properties, id, (entity.properties[id] ?? 0) + value, `${entity.id}.${id}`);
+      const resource = (world.resources[id] ??= { unit: id, rule: 'created', created: 0, destroyed: 0 });
+      set(resource as unknown as Record<string, number>, 'created', resource.created + value, `resource.${id}.created`);
+    } else if (scope === 'region') set(region.properties, id, value, `${region.id}.${id}`);
+    else set(world.properties, id, value, `world.${id}`);
+    if (rate && scope === 'region') set(region as unknown as Record<string, number>, 'rate', value, `${region.id}.rate`);
   }
+  return changes;
 }

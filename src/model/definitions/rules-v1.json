@@ -1,0 +1,55 @@
+{
+  "laws": [
+    "LAW: Local time\nSCOPE: domain temporal\nTHEN: time = 1 + intensity",
+    "LAW: Living growth\nSCOPE: domain biological\nTHEN: growth = intensity",
+    "LAW: Quickened growth\nSCOPE: interaction biological temporal\nTHEN: growth *= time"
+  ],
+  "reactions": [
+    {
+      "id": "core.steam",
+      "version": 1,
+      "name": "Steam",
+      "priority": 0,
+      "participants": [
+        "fire",
+        "water"
+      ],
+      "product": "steam",
+      "steps": [
+        {
+          "consume": [
+            "*",
+            "quantity",
+            0.1
+          ]
+        },
+        {
+          "write": "temperature",
+          "value": 373
+        }
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "id": "capacity",
+      "version": 1
+    },
+    {
+      "id": "gain",
+      "version": 1
+    },
+    {
+      "id": "growth",
+      "version": 1
+    },
+    {
+      "id": "threshold",
+      "version": 1
+    },
+    {
+      "id": "time",
+      "version": 1
+    }
+  ]
+}

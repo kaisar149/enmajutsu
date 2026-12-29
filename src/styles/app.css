@@ -115,13 +115,53 @@
 .scene canvas { cursor: grab; }
 .scene:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
 .fit-3d { position: absolute; right: 8px; top: 8px; background: var(--surface-raised); }
-.laws { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 980px); }
-.laws .list { display: flex; flex-direction: column; gap: 4px; padding: 12px; overflow: auto; border-right: 1px solid var(--line); }
-.laws .list [aria-current] { outline: 1px solid var(--accent); }
-.laws .list .slot { border: 2px dotted var(--line); background: none; color: inherit; padding: 6px; }
-.laws main { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: auto; }
-.laws textarea { flex: 1; min-height: 200px; resize: none; background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
-.domains { flex: 1; min-height: 0; overflow: auto; padding: 12px; max-width: 980px; display: flex; flex-direction: column; gap: 8px; }
-.expression .node .node { margin-left: 16px; padding-left: 8px; border-left: 1px solid var(--line); }
-.expression .node { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.expression textarea { width: 100%; min-height: 200px; background: var(--page); color: var(--ink); border: 1px solid var(--line); }
+
+/* Rune library tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tile { aspect-ratio: 1; display: grid; place-items: center; background: var(--surface-card-inset); border: 1px solid var(--border-soft); border-radius: 6px; cursor: grab; }
+.tile:hover, .tile:focus-visible { background: var(--surface-row-hover); border-color: var(--accent-edge); }
+.tile svg { width: 34px; height: 34px; fill: none; stroke: color-mix(in srgb, var(--c) var(--hue-mix), var(--ink)); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+.tooltip { position: fixed; z-index: 60; width: 220px; padding: 8px 10px; pointer-events: none; background: var(--surface-raised); border: 1px solid var(--border-menu); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow-menu); }
+.tooltip b { display: block; font: 600 14px var(--serif); }
+.tooltip span { color: var(--muted); font-size: 12px; }
+
+/* Domains and Laws share the circle's columns: list, toolbar and page, inspector. */
+.toolbar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 15px var(--serif); }
+.toolbar > .toolbar-title { flex: 0 1 auto; }
+.page { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--page); display: flex; flex-direction: column; gap: 12px; }
+.page > * { flex: none; }
+.page h3:not(.label), .panel h3:not(.label) { margin: 4px 0 0; font: 600 14px var(--serif); }
+.page p, .panel p { margin: 0; }
+.label-row { display: flex; align-items: baseline; gap: 6px; }
+.defs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.def { padding: 10px 12px; background: var(--surface-card); border: 1px solid var(--line); border-radius: 6px; }
+.def .hint { display: block; }
+.def b { display: block; font: 600 14px var(--serif); }
+.def span { color: var(--muted); font-size: 12px; }
+.pick { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pick b { font-family: var(--serif); }
+.add-slot { padding: 8px; border: 2px dotted var(--border-dotted); border-radius: 6px; color: var(--muted); }
+.add-slot:hover { background: var(--hover); color: var(--ink); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.panel select, .panel input:not([type="checkbox"]) { max-width: 100%; }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+.law-text { flex: 1; min-height: 0; resize: none; padding: 16px; border: 0; background: var(--page); color: var(--ink); font: 14px/1.7 var(--serif); }
+.law-status { padding: 8px 12px; max-height: 110px; overflow: auto; }
+.law-status p { margin: 0; }
+.error-text { color: var(--danger-ink); }
+
+/* Expression lab */
+.expression { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.expression .node { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.expression .node > .node { flex-basis: 100%; margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
+.expression output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.definition { width: 100%; min-height: 180px; background: var(--page); color: var(--ink); border: 1px solid var(--line); }
+.category { position: relative; }
+.category-head { width: 100%; padding: 2px 0; text-align: left; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: grab; border-radius: 4px; }
+.category-head:hover { color: var(--ink); background: var(--hover); }
+.category[data-drop]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent-edge); }
+.category[data-drop="before"]::after { top: -5px; }
+.category[data-drop="after"]::after { bottom: -5px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }

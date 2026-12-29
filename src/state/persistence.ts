@@ -1,6 +1,6 @@
 /** Local autosave and project files. The engine does the format; this does the browser. */
-import { createCatalog } from '../engine/builtins';
-import { createProject, loadProject, serialiseProject, type Project } from '../engine/project';
+import { createProject, loadProjectDetailed, serialiseProject, type Project } from '../engine/project';
+import { useRules } from './rules';
 import { useLaws } from './laws';
 import { catalog, useStore } from './store';
 
@@ -10,21 +10,23 @@ const MAX_FILE = 5_000_000;
 const current = () => {
   const { circle } = useStore.getState();
   return serialiseProject(createProject([circle], catalog, { id: 'project-1', name: circle.name },
-    { world: { profile: useLaws.getState().profile }, laws: useLaws.getState().entries }));
+    { world: { profile: useLaws.getState().profile }, laws: useLaws.getState().entries, rules: useRules.getState().rules }));
 };
 
-/** Checks the whole file against a scratch catalog first, so a bad file changes nothing. */
+const failure = (reason: string, remediation: string) => ({ ok: false as const, reason: `${reason} ${remediation}` });
+
+/** Checks the whole file against a copy of the catalog first, so a bad file changes nothing. */
 function read(source: string) {
-  const scratch = createCatalog();
-  scratch.load(catalog.customDefinitions());
-  const checked = loadProject(source, scratch);
-  if (!checked.ok) return checked;
-  if (checked.project.circles.length !== 1) return { ok: false as const, reason: 'This version opens projects with exactly one circle.' };
-  return loadProject(source, catalog);
+  const checked = loadProjectDetailed(source, catalog.fork());
+  if (!checked.ok) return failure(checked.reason, checked.diagnostics[0]!.remediation);
+  if (checked.project.circles.length !== 1) return failure('This version opens projects with exactly one circle.', 'Split the file into one project per circle.');
+  const loaded = loadProjectDetailed(source, catalog);
+  return loaded.ok ? loaded : failure(loaded.reason, loaded.diagnostics[0]!.remediation);
 }
 
 /** Takes the file's laws. With `keep`, laws only this browser has stay in the list, switched off. */
-function restoreLaws({ world, laws }: Project, keep = false): void {
+function restoreLaws({ world, laws, rules }: Project, keep = false): void {
+  useRules.setState({ rules });
   if (world.profile === undefined) return;
   const extra = keep ? useLaws.getState().entries.filter((e) => !laws.some((l) => l.text === e.text)).map((e) => ({ ...e, on: false })) : [];
   useLaws.setState({ profile: world.profile, entries: [...laws, ...extra] });

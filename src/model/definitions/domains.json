@@ -122,7 +122,7 @@
       "id": "time",
       "version": 1,
       "name": "Local time rate",
-      "type": "number",
+      "type": "number", "unit": "×",
       "semantic": "time-rate",
       "domain": "temporal",
       "defaultValue": 1,
@@ -136,7 +136,7 @@
       "id": "growth",
       "version": 1,
       "name": "Growth",
-      "type": "number",
+      "type": "number", "unit": "G",
       "semantic": "growth",
       "domain": "biological",
       "defaultValue": 0,
@@ -312,7 +312,7 @@
       "category": "Sources",
       "description": "Produces water energy.",
       "colour": "#6fa8dc",
-      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "glyph": "M8 1.5C6 5 3.5 7.5 3.5 10.200a4.5 4.5 0 0 0 9 0C12.500 7.5 10 5 8 1.5zM5.800 10.5a2.200 2.200 0 0 0 2.200 2",
       "ports": [
         {
           "id": "out",
@@ -347,7 +347,7 @@
       "category": "Sources",
       "description": "Produces time energy.",
       "colour": "#b69ae0",
-      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "glyph": "M4 2h8M4 14h8M5 2c0 3 3 4 3 6s-3 3-3 6M11 2c0 3-3 4-3 6s3 3 3 6",
       "ports": [
         {
           "id": "out",
@@ -382,7 +382,7 @@
       "category": "Sources",
       "description": "Produces life energy.",
       "colour": "#8fc98a",
-      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "glyph": "M8 14.5V8M8 9.5C4.5 9.5 2.5 7.5 2.5 4c3.5 0 5.5 2 5.5 5.5zM8 8c0-3.5 2-5.5 5.5-5.5 0 3.5-2 5.5-5.5 5.5z",
       "ports": [
         {
           "id": "out",
@@ -417,7 +417,7 @@
       "category": "Sources",
       "description": "Produces stone energy.",
       "colour": "#b8a58a",
-      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "glyph": "M1.5 13l2.5-6.5L8.5 3l4 3 2 7zM4 6.5L7.5 8l5-2M7.5 8l1 5",
       "ports": [
         {
           "id": "out",
@@ -452,7 +452,7 @@
       "category": "Sources",
       "description": "Produces space energy.",
       "colour": "#7fc7c4",
-      "glyph": "M8 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2 0-2-1-4 0-6z",
+      "glyph": "M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 1.5a6.5 6.5 0 0 1 6.5 6.5M8 14.5A6.5 6.5 0 0 1 1.5 8M8 3.800a4.200 4.200 0 0 0-4.200 4.200M8 12.200a4.200 4.200 0 0 0 4.200-4.200",
       "ports": [
         {
           "id": "out",

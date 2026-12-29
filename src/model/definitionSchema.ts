@@ -1,5 +1,6 @@
 import type { Expr } from './program';
 import type { Behaviour } from './types';
+import { UNIT_PATTERN } from './units';
 import { programProblem } from './program';
 import { bool, fail, id, list, matching, num, object, oneOf, text, version, type Check } from './schema';
 
@@ -13,8 +14,8 @@ const port = object(
 
 // Default values are checked against the storage type by the registry.
 const property = object(
-  { id, version, name: text, type: oneOf('number', 'boolean', 'string', 'vector3'), semantic: id, domain: id, defaultValue: any, mutable: bool, description: text },
-  { unit: text, minimum: num, maximum: num, scope: oneOf('packet', 'rune', 'entity', 'region', 'world') },
+  { id, version, name: text, type: oneOf('number', 'boolean', 'string', 'vector3'), semantic: id, domain: id, defaultValue: any, mutable: bool, description: text, scope: oneOf('packet', 'rune', 'entity', 'region', 'world') },
+  { unit: matching(UNIT_PATTERN, 'a unit like E, E/s or 1'), minimum: num, maximum: num },
 );
 
 const behaviour: Check = object({ kind: oneOf('program') }, { source: any, capacity: any, steps: any, report: any, fire: any, discharge: bool });
