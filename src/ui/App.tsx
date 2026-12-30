@@ -12,6 +12,7 @@ import { Dock } from './Dock';
 import { useClock } from './useClock';
 import { Domains } from './Domains';
 import { Laws } from './Laws';
+import { Lab } from './Lab';
 import { EmptySection, SECTIONS, type Section } from './sections';
 import { SidePanel } from './SidePanel';
 import { usePreference } from './usePreference';
@@ -153,7 +154,7 @@ export function App() {
   return (
     <div className="app">
       <header className="menubar"><span className="brand">enMajutsu</span><FileActions /><span className="spacer" /><Appearance /></header>
-      {section === 'Domains' ? <Domains panels={panels} /> : section === 'Laws' ? <Laws panels={panels} /> : section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
+      {section === 'Lab' ? <Lab back={()=>go('Circle')} /> : section === 'Domains' ? <Domains panels={panels} /> : section === 'Laws' ? <Laws panels={panels} /> : section !== 'Circle' ? <EmptySection section={section} onGo={() => go('Circle')} /> : (
         <div className="workspace">
           <SidePanel side="left" label="Rune library" {...panels.left}><Library /></SidePanel>
           <main className="centre">

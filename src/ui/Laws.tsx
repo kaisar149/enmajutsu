@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { conflicts, parseLaw, type Law } from '../engine/laws/law';
+import { conflicts, type Law } from '../engine/laws/law';
 import { PROFILES, useLaws } from '../state/laws';
 import { catalog } from '../state/store';
-import { lawVocabulary } from '../engine/laws/vocab';
+import { checkedLaw } from '../engine/laws/vocab';
 import { useRules } from '../state/rules';
 import { SidePanel } from './SidePanel';
 import type { Panels } from './panels';
 
-const check = (text: string) => { try { return { law: parseLaw(text, lawVocabulary(catalog, useRules.getState().rules.properties)), error: '' }; } catch (e) { return { law: null, error: (e as Error).message }; } };
+const check = (text: string) => { try { return { law: checkedLaw(text,catalog,useRules.getState().rules.properties), error: '' }; } catch (e) { return { law: null, error: (e as Error).message }; } };
 const SCOPE = ['World', 'Domain', 'Interaction'];
 const STARTER = 'LAW: New law\nSCOPE: world\nWHEN: element = fire\nTHEN: intensity *= 2';
 const scopeName = (law: Law) => SCOPE[law.scope] ?? 'Unknown';

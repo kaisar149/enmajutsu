@@ -56,7 +56,7 @@ const rune = object({
 
 const interaction = object(
   { id, version, name: text, priority: num, participants: list(id), product: (v, p) => { if (v !== '') id(v, p); }, steps: (v, p) => { if (!Array.isArray(v)) fail(p, 'expected a list'); } },
-  { domains: list(id), requires: list(ref), laws: list(text), operations: list(ref), onFail: oneOf('pass', 'dissipate'), onConflict: oneOf('reject', 'yield') },
+  { domains: list(id), requires: list(ref), laws: list(text), operations: list(ref), phase: oneOf('arrival','release'), onFail: oneOf('pass', 'dissipate'), onConflict: oneOf('reject', 'yield') },
 );
 
 export const definitionPackage = object(

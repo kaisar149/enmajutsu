@@ -47,7 +47,7 @@ export function meaningProblem(
     const both = join(a, b, op);
     return op === '+' || op === '-' || op === 'min' || op === 'max' ? both : bare;
   };
-  const target = (name: string): Kind => ({ meaning: PACKET_MEANING[name]!, dim: dimension(PACKET_UNIT[name]!) });
+  const target = (name: string): Kind => known.get(name) ?? ({ meaning: PACKET_MEANING[name]!, dim: dimension(PACKET_UNIT[name]!) });
   for (const s of steps) {
     if ('let' in s) known.set(s.let, kind(s.value));
     else if ('require' in s) kind(s.require);

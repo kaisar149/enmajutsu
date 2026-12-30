@@ -41,6 +41,7 @@ export interface NodeState {
   /** Production remainder, so a rate is exact over each second. */
   carry: number;
   open: boolean;
+  triggerCause?: number;
   above: boolean;
   overloaded: boolean;
   failed: boolean;
@@ -111,12 +112,33 @@ export function step(plan: Plan, previous: SimState): TickResult {
     const s = state.nodes[node.id]!;
     const before = s.held;
     s.held = mix(s.held, { ...packet, causes: [cause] });
-    const { changes } = records[cause - records[0]!.id]!;
+    // The arrival is the merge point. Keep the previous packet as a graph
+    // parent instead of copying all ancestors along the next link.
+    const arrival = records[cause - records[0]!.id]!;
+    if(before.quantity && packet.quantity){
+      arrival.causes=mergeCauses(arrival.causes,before.causes);
+      s.held.causes=[cause];
+    }
+    const { changes } = arrival;
     changes.push({ property: 'quantity', from: before.quantity, to: s.held.quantity });
     // An empty rune has no stability to change from.
     if (before.quantity && before.stability !== s.held.stability) changes.push({ property: 'stability', from: before.stability, to: s.held.stability });
   };
 
+  const arrivals = plan.reactions?.filter(r=>r.phase==='arrival') ?? [];
+  function supplies(node:PlanNode,packet:EnergyPacket) {
+    const supplied: Record<string, number[]> = {};
+    for (const id of node.feeds) for (const [k, v] of Object.entries(byId.get(id)!.params)) (supplied[k] ??= []).push(v);
+    for(const [key,value] of Object.entries({...plan.defaults,...state.world.properties,...state.world.entities['entity-1']!.properties,...state.world.regions['region-1']!.properties,...packet}))
+      if(key.includes('.') && typeof value==='number') supplied[key]=[value];
+    return supplied;
+  }
+  function storeReaction(packet: EnergyPacket, outcomes: Outcome[]) {
+    const writes = Object.assign({}, ...outcomes.filter(o=>o.status==='applied').map(o=>o.writes));
+    const changes = apply(state.world,'entity-1',plan.scopes??{},writes,new Set(Object.keys(writes)));
+    for(const key of Object.keys(writes)) if(plan.scopes?.[key]) Reflect.deleteProperty(packet,key);
+    return changes;
+  }
   // Deliveries due now. Transformations (5) and storage limits (6) apply on arrival.
   while (state.inFlight[0] && state.inFlight[0].tick <= tick) {
     const message = state.inFlight.shift()!.item;
@@ -127,15 +149,34 @@ export function step(plan: Plan, previous: SimState): TickResult {
         record(node, 'sensed', { causes: [message.cause], changes: [{ property: 'signal', from: s.inputs[message.link] ?? 0, to: message.signal }] });
       }
       s.inputs[message.link] = message.signal;
-      if (node.behaviour?.discharge && message.signal > 0) s.open = true;
+      if (node.behaviour?.discharge && message.signal > 0) { s.open = true; s.triggerCause = message.cause; }
       continue;
     }
     let packet = message.energy;
+    if(arrivals.length){
+      const result=react(arrivals,packet,{domains:node.domains,laws:(plan.laws??[]).map(l=>l.name),supplied:supplies(node,packet),operations:plan.operations??{}});
+      if(result.outcomes.length){
+        state.reactions.push(...result.outcomes.map(o=>({...o,tick,node:node.id})));
+        state.ledger.cost+=result.consumed;
+        state.ledger.dissipated+=result.lost;
+        const changes=storeReaction(result.packet,result.outcomes);
+        for(const [k,value] of Object.entries(result.packet)) if(typeof value==='number' && packet[k as 'quantity']!==value)
+          changes.push({property:k,from:packet[k as 'quantity']??0,to:value});
+        const parent=record(node,result.lost?'dissipated':'transformed',{causes:packet.causes,cost:result.consumed+result.lost,changes,constraints:result.outcomes.map(o=>o.id+' '+o.status+' '+o.reason)});
+        packet={...result.packet,causes:[parent]};
+        if(!packet.quantity) continue;
+      }
+    }
     let cause: number;
     const b = node.behaviour;
     if (b?.steps) {
-      const effect = runProgram(b.steps, packet, node.params);
-      const changes = Object.entries(effect.writes).map(([property, to]) => ({ property, from: packet[property as 'intensity'], to }));
+      const entity = state.world.entities['entity-1']!;
+      const owned = {...state.world.properties,...state.world.regions[entity.region]!.properties,...entity.properties};
+      const effect = runProgram(b.steps, packet, {...node.params,...owned});
+      const stored = apply(state.world,entity.id,plan.scopes??{},effect.writes,new Set(Object.keys(effect.writes)));
+      for(const key of Object.keys(effect.writes)) if(plan.scopes?.[key]) Reflect.deleteProperty(effect.writes,key);
+      const changes = Object.entries(effect.writes).map(([property, to]) => ({ property, from: packet[property as 'intensity'] ?? 0, to }));
+      changes.push(...stored);
       if (effect.consumed) changes.push({ property: 'quantity', from: packet.quantity, to: packet.quantity - effect.consumed });
       // A failed program changes nothing: the energy passes on as it arrived.
       cause = record(node, effect.failed ? 'rejected' : 'transformed', {
@@ -227,9 +268,8 @@ export function step(plan: Plan, previous: SimState): TickResult {
   for (const node of plan.nodes) {
     const s = state.nodes[node.id]!;
     if (!node.behaviour?.discharge || !s.held.quantity) continue;
-    const supplied: Record<string, number[]> = {};
-    for (const id of node.feeds) for (const [k, v] of Object.entries(byId.get(id)!.params)) (supplied[k] ??= []).push(v);
-    const reaction = react(plan.reactions ?? [], s.held, {
+    const supplied=supplies(node,s.held);
+    const reaction = react(plan.reactions?.filter(r=>r.phase!=='arrival') ?? [], s.held, {
       domains: node.domains, laws: (plan.laws ?? []).map((l) => l.name), supplied, operations: plan.operations ?? {},
     });
     if (reaction.outcomes.length) {
@@ -240,8 +280,10 @@ export function step(plan: Plan, previous: SimState): TickResult {
       for (const element of new Set([...Object.keys(s.held.composition), ...Object.keys(reaction.packet.composition)])) {
         changes.push({ property: `composition.${element}`, from: s.held.composition[element] ?? 0, to: reaction.packet.composition[element] ?? 0 });
       }
-      record(node, 'transformed', { causes: s.held.causes, cost: reaction.consumed, changes: changes.filter((c) => c.from !== c.to), constraints: reaction.outcomes.map((o) => `${o.id}: ${o.status} ${o.reason}`.trim()) });
-      s.held = reaction.packet;
+      changes.push(...storeReaction(reaction.packet,reaction.outcomes));
+      for(const [k,v] of Object.entries(reaction.packet)) if(k.includes('.') && typeof v==='number') changes.push({property:k,from:s.held[k as 'quantity']??0,to:v});
+      const reactionId = record(node, 'transformed', { causes: s.held.causes, cost: reaction.consumed, changes: changes.filter((c) => c.from !== c.to), constraints: reaction.outcomes.map((o) => `${o.id}: ${o.status} ${o.reason}`.trim()) });
+      s.held = { ...reaction.packet, causes: [reactionId] };
       if (reaction.lost) {
         state.ledger.dissipated += reaction.lost;
         const why = reaction.outcomes.filter((o) => o.status === 'rejected').map((o) => `${o.name} failed: ${o.reason}`).join(', ');
@@ -252,8 +294,12 @@ export function step(plan: Plan, previous: SimState): TickResult {
         continue;
       }
     }
-    const { composition, causes } = s.held;
-    const result = applyLaws(plan.laws ?? [], s.held, composition, node.domains);
+    const { composition } = s.held;
+    let causes = s.open && s.triggerCause ? [...s.held.causes,s.triggerCause] : s.held.causes;
+    const worldValues = {...state.world.properties,...state.world.entities['entity-1']!.properties,...state.world.regions['region-1']!.properties};
+    const runtime = Object.fromEntries(Object.entries(worldValues).filter(([id])=>id.includes('.')));
+    for(const [key,values] of Object.entries(supplied)) if(key.includes('.') && new Set(values).size===1 && !(key in runtime)) runtime[key]=values[0]!;
+    const result = applyLaws(plan.laws ?? [], {...runtime,...s.held}, composition, node.domains);
     const level = stabilityLevel(result.v.stability);
     // Moderate stability leaks a tenth; low stability halves the intensity.
     const leak = level === 'moderate' && !result.failed ? Math.floor(result.v.quantity / 10) : 0;
@@ -262,7 +308,7 @@ export function step(plan: Plan, previous: SimState): TickResult {
     const intensity = distorted ? Math.floor(result.v.intensity / 2) : result.v.intensity;
     const spent = s.held.quantity - result.v.quantity;
     state.ledger.cost += spent;
-    if (spent && !result.failed) record(node, 'transformed', { causes, cost: spent, laws: result.applied, changes: [{ property: 'quantity', from: s.held.quantity, to: result.v.quantity }] });
+    if (spent && !result.failed) causes = [record(node, 'transformed', { causes, cost: spent, laws: result.applied, changes: [{ property: 'quantity', from: s.held.quantity, to: result.v.quantity }] })];
     if (result.failed) {
       state.ledger.dissipated += quantity;
       const lost = record(node, 'dissipated', { causes, cost: s.held.quantity, laws: result.applied, constraints: [result.failed] });

@@ -12,7 +12,7 @@ const SCOPES = ['world', 'domain', 'interaction'];
 const isProp = (s: string, vocab: Vocab) => (PROPS as readonly string[]).includes(s) || Object.hasOwn(vocab, s);
 
 function expr(text: string, vocab: Vocab, fail: () => never): Expr {
-  const t = text.match(/\d+(\.\d+)?|[a-z_]+|\S/g) ?? [];
+  const t = text.match(/\d+(\.\d+)?|[a-z][a-z0-9-]*\.[a-z0-9-]+|[a-z_]+|\S/g) ?? [];
   if (t.length > 40) fail();
   let i = 0;
   const atom = (): Expr => {
@@ -56,7 +56,7 @@ export function parseLaw(source: string, vocab: Vocab = {}): Law {
     } else if (section === 'THEN' || section === 'LIMIT') {
       const made = section === 'THEN' && /^make\s+([a-z_]+)$/.exec(line);
       if (made) { law.make = made[1]!; return; }
-      const m = (section === 'THEN' ? /^([a-z_]+)\s*(\*=|\+=|-=|=)(.+)$/ : /^([a-z_]+)\s*(<=|>=)(.+)$/).exec(line) ?? fail();
+      const m = (section === 'THEN' ? /^([a-z_][a-z0-9_.-]*)\s*(\*=|\+=|-=|=)(.+)$/ : /^([a-z_][a-z0-9_.-]*)\s*(<=|>=)(.+)$/).exec(line) ?? fail();
       const prop = m[1]!;
       if (!isProp(prop, vocab) || prop === 'quantity') fail('only intensity and stability can be changed');
       (section === 'THEN' ? law.then : law.limit).push({ prop, op: m[2]!, value: expr(m[3]!, vocab, fail) });

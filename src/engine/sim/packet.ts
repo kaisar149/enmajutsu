@@ -3,6 +3,7 @@
  * never appears or disappears through rounding.
  */
 export interface EnergyPacket {
+  [custom: `${string}.${string}`]: number;
   quantity: number;
   /** Quantity by element. Sums to `quantity`. */
   composition: Record<string, number>;
@@ -15,11 +16,11 @@ export interface EnergyPacket {
 }
 
 const QUALITIES = ['intensity', 'stability', 'temperature', 'frequency'] as const;
-const MAX_CAUSES = 8;
+
 
 export const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export const mergeCauses = (...lists: readonly number[][]): number[] =>
-  [...new Set(lists.flat())].sort((a, b) => a - b).slice(-MAX_CAUSES);
+  [...new Set(lists.flat())].sort((a, b) => a - b);
 
 export const empty = (): EnergyPacket => ({ quantity: 0, composition: {}, intensity: 0, stability: 0, temperature: 0, frequency: 0, causes: [] });
 
@@ -36,6 +37,11 @@ export function mix(a: EnergyPacket, b: EnergyPacket): EnergyPacket {
     out.composition[k] = (a.composition[k] ?? 0) + (b.composition[k] ?? 0);
   }
   for (const q of QUALITIES) out[q] = Number((BigInt(a[q]) * BigInt(a.quantity) + BigInt(b[q]) * BigInt(b.quantity)) / BigInt(quantity));
+  for (const key of new Set([...Object.keys(a),...Object.keys(b)])) {
+    if(!key.includes('.')) continue;
+    const k=key as keyof Pick<EnergyPacket, `${string}.${string}`>;
+    out[k]=Number((BigInt(a[k]??0)*BigInt(a.quantity)+BigInt(b[k]??0)*BigInt(b.quantity))/BigInt(quantity));
+  }
   return out;
 }
 

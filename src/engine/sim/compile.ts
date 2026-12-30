@@ -32,7 +32,7 @@ export interface PlanLink {
   /** Ticks in transit. At least one, so no loop can run within a single tick. */
   ticks: number;
 }
-export interface Plan { nodes: PlanNode[]; links: PlanLink[]; laws?: Law[]; reactions?: Reaction[]; operations?: Record<string, Step[]>; scopes?: Record<string, Owned> }
+export interface Plan { defaults?: Record<string,number>; nodes: PlanNode[]; links: PlanLink[]; laws?: Law[]; reactions?: Reaction[]; operations?: Record<string, Step[]>; scopes?: Record<string, Owned> }
 
 export const LIMITS = { nodes: 500, links: 2000, inFlight: 20000, eventsPerTick: 1000, delayTicks: 3600, intensity: 1e12 } as const;
 

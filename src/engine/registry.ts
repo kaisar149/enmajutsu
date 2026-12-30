@@ -149,7 +149,7 @@ export class Catalog {
     if (invalid) fail(where, invalid);
     for (const d of i.domains ?? []) if (!domainIds.has(d)) fail(where, `unknown domain ${d}`);
     const properties = (i.requires ?? []).map((r) => this.property(r, fresh, where));
-    for (const p of properties) if (p.type !== 'number' || p.scope !== 'rune') fail(where, `${p.name} must be a number property with rune scope`);
+    for (const p of properties) if (p.type !== 'number' || (p.scope==='rune' && i.steps.some(s=>'write' in s && s.write===p.id))) fail(where, `${p.name} must be a number property`);
     const meanings = Object.fromEntries(properties.map((p) => [p.id, p.semantic]));
     const units = Object.fromEntries(properties.flatMap((p) => (p.unit === undefined ? [] : [[p.id, p.unit]])));
     const programs = (i.operations ?? []).map((r) => {
@@ -222,7 +222,7 @@ export class Catalog {
           const use = r.properties.find((p) => p.id === need.id);
           if (!use || this.property(use, fresh, `rune ${r.id}`).type !== 'number') fail(`rune ${r.id}`, `${o.id} needs a number property called ${need.id}`);
           const property = this.property(use!, fresh, `rune ${r.id}`);
-          if ((property.scope ?? 'rune') !== 'rune') fail(`rune ${r.id}`, `${o.id} cannot read ${need.id}, which belongs to the ${property.scope}`);
+          if (property.scope === 'rune' && op.behaviour?.steps?.some(s=>'write' in s && s.write===need.id)) fail(`rune ${r.id}`, `${o.id} cannot read ${need.id}, which belongs to the ${property.scope}`);
           meanings[need.id] = property.semantic;
           if (property.unit !== undefined) units[need.id] = property.unit;
         }

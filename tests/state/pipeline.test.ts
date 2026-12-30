@@ -31,7 +31,10 @@ function release(...sources: string[]) {
 
 describe('stage 7 full pipeline', () => {
   it('fire and water react into steam energy, traceably', () => {
-    const { event, ledger, state } = release('fire', 'water');
+    const { event, ledger, state, records } = release('fire', 'water');
+    const byId = new Map(records.map(r=>[r.id,r]));
+    const released = byId.get(byId.get(event.cause)!.causes[0]!)!;
+    expect(byId.get(released.causes[0]!)!.changes.some(c=>c.property==='composition.steam')).toBe(true);
     expect(state.reactions[0]).toMatchObject({ id: 'core.steam', status: 'applied' });
     expect(event.note).toBe('made steam');
     expect(Object.keys(event.composition!).sort()).toContain('steam');

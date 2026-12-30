@@ -60,10 +60,10 @@ export function InteractionEditor({ draft }: { draft: Draft }) {
     const ids = new Map<string, string>();
     for (const p of [...properties.fresh, ...catalog.properties.list().filter((x) => !properties.fresh.some((f) => f.id === x.id))]) {
       const mine = Object.keys(ownIds).find((k) => ownIds[k] === p.id);
-      if (p.type !== 'number' || p.scope !== 'rune' || !(mine || participants.includes(p.domain))) continue;
+      if (p.type !== 'number' || !(mine || participants.includes(p.domain))) continue;
       const source = mine ? `own:${mine}` : `use:${p.id}`;
       ids.set(source, p.id);
-      choices.push({ source, label: `Required property: ${p.name}`, sample: p.defaultValue as number });
+      choices.push({ source, target:p.scope!=='rune' && p.id.includes('.') ? p.id as import('../model/program').Writable : undefined, label: `Required property: ${p.name}`, sample: p.defaultValue as number });
     }
     const sample = (source: string) => samples[`${o.key}:${source}`] ?? choices.find((c) => c.source === source)?.sample ?? 0;
     const setSample = (source: string, v: number) => setSamples({ ...samples, [`${o.key}:${source}`]: v });
@@ -101,6 +101,7 @@ export function InteractionEditor({ draft }: { draft: Draft }) {
 
         <h4>Order and failure</h4>
         <div className="row wrap">
+          <label className="row">Run on<select value={o.phase??'release'} onChange={e=>set({phase:e.target.value as DraftInteraction['phase']})}><option value="release">Release</option><option value="arrival">Arrival at each rune</option></select></label>
           <label className="row">Priority<input type="number" aria-label="Priority" value={o.priority} onChange={(e) => set({ priority: Number(e.target.value) })} /></label>
           <label className="row">If it fails<select value={o.onFail} onChange={(e) => set({ onFail: e.target.value as DraftInteraction['onFail'] })}>
             <option value="pass">energy passes unchanged</option><option value="dissipate">energy is lost</option></select></label>
@@ -122,7 +123,7 @@ export function InteractionEditor({ draft }: { draft: Draft }) {
   return (
     <section className="properties" aria-label="Interactions">
       <h3>Interactions</h3>
-      <p className="hint">Runs when energy is released and every participant is in the circuit. Higher priority goes first.</p>
+      <p className="hint">Runs on arrival or release when every participant is present. Higher priority goes first.</p>
       {ix.map(card)}
       <button type="button" className="add-slot" onClick={() => addInteraction(key)}>Add interaction</button>
     </section>

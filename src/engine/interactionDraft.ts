@@ -10,6 +10,7 @@ import { blankOperation, toDraftOperation, toSteps, type DraftOperation } from '
 import { canonical, type Catalog } from './registry';
 
 export interface DraftInteraction extends DraftOperation {
+  phase?: 'arrival' | 'release';
   priority: number;
   /** The other participating domains. The owning domain always takes part. */
   domains: string[];
@@ -76,7 +77,12 @@ export function buildInteractions(
       add('Input and value names must be different, unreserved, lower case words.', 'Rename them, using letters and underscores.');
     }
     if (new Set(d.outputs.map((w) => w.target)).size !== d.outputs.length) add('Two outputs write the same value.', 'Keep one of them.');
-    if (d.outputs.some((w) => !(WRITABLE as readonly string[]).includes(w.target))) add('An output writes an unknown value.', 'Choose a packet value.');
+    for(const {target} of d.outputs){
+      if((WRITABLE as readonly string[]).includes(target)) continue;
+      const p=properties.find(x=>x.id===target)??catalog.properties.get(target);
+      if(!p || p.type!=='number' || p.scope==='rune') add('Unknown runtime property.', 'Choose a numeric output.');
+      else requires.set(target,{id:target,version:p.version});
+    }
     if (d.stabilityCost !== undefined && d.outputs.some((w) => w.target === 'stability')) add('Stability is both written and charged.', 'Keep the output or the stability cost.');
     if (d.conditions.some((c) => !c.reason.trim())) add('A condition has no reason.', 'Say what it means when the condition fails.');
 
@@ -90,7 +96,7 @@ export function buildInteractions(
     }
 
     const definition: Reaction = {
-      id, version: latest?.version ?? 1, name: d.name.trim(), priority: d.priority,
+      id, version: latest?.version ?? 1, name: d.name.trim(), priority: d.priority, ...(d.phase==='arrival'?{phase:d.phase}:{}),
       participants: d.elements, product: d.product, steps: toSteps(d, (source) => reads.get(source) ?? source),
       domains: [domain.id, ...d.domains.filter((x) => x !== domain.id)],
       ...(requires.size ? { requires: [...requires.values()] } : {}), ...(d.laws.length ? { laws: d.laws } : {}),
@@ -123,7 +129,7 @@ export function toDraftInteraction(
     modifiedProperties: [], executionMode: 'event', operationType: 'rule', behaviour: { kind: 'program', steps: r.steps },
   }, key, sourceOf);
   return body && {
-    ...body, description, priority: r.priority, domains: r.domains.slice(1), elements: r.participants, product: r.product,
+    ...body, description, priority: r.priority, ...(r.phase?{phase:r.phase}:{}), domains: r.domains.slice(1), elements: r.participants, product: r.product,
     laws: r.laws ?? [], operations: (r.operations ?? []).map((o) => o.id), onFail: r.onFail ?? 'pass', onConflict: r.onConflict ?? 'reject',
   };
 }

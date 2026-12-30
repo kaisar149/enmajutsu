@@ -1,18 +1,22 @@
 /** Local autosave and project files. The engine does the format; this does the browser. */
-import { createProject, loadProjectDetailed, serialiseProject, type Project } from '../engine/project';
+import { createProject, loadProjectDetailed, type Project } from '../engine/project';
+import { create } from 'zustand';
+import type { Experiment } from '../engine/project';
 import { useRules } from './rules';
 import { useLaws } from './laws';
 import { catalog, useStore } from './store';
 
+export const useLab = create<{ runs: Experiment[] }>(() => ({ runs: [] }));
 export const AUTOSAVE_KEY = 'enmajutsu.project';
 const MAX_FILE = 5_000_000;
 
-const current = () => {
+export const snapshot = () => {
   const { circle } = useStore.getState();
-  return serialiseProject(createProject([circle], catalog, { id: 'project-1', name: circle.name },
-    { world: { profile: useLaws.getState().profile }, laws: useLaws.getState().entries, rules: useRules.getState().rules }));
+  return createProject([circle], catalog, { id: 'project-1', name: circle.name },
+    { world: { profile: useLaws.getState().profile }, laws: useLaws.getState().entries, rules: useRules.getState().rules });
 };
 
+const current = () => JSON.stringify({...snapshot(),experiments:useLab.getState().runs});
 const failure = (reason: string, remediation: string) => ({ ok: false as const, reason: `${reason} ${remediation}` });
 
 /** Checks the whole file against a copy of the catalog first, so a bad file changes nothing. */
@@ -25,7 +29,8 @@ function read(source: string) {
 }
 
 /** Takes the file's laws. With `keep`, laws only this browser has stay in the list, switched off. */
-function restoreLaws({ world, laws, rules }: Project, keep = false): void {
+function restoreLaws({ world, laws, rules, experiments }: Project, keep = false): void {
+  useLab.setState({runs: experiments});
   useRules.setState({ rules });
   if (world.profile === undefined) return;
   const extra = keep ? useLaws.getState().entries.filter((e) => !laws.some((l) => l.text === e.text)).map((e) => ({ ...e, on: false })) : [];
@@ -60,11 +65,12 @@ export function startAutosave(): () => void {
     try { localStorage.setItem(AUTOSAVE_KEY, current()); setSaveState('saved'); } catch { setSaveState('off'); }
   };
   save();
+  const stopLab = useLab.subscribe(save);
   const stopLaws = useLaws.subscribe(save);
   const stopStore = useStore.subscribe((s, previous) => {
     if (s.circle !== previous.circle || s.catalogRevision !== previous.catalogRevision) save();
   });
-  return () => { stopLaws(); stopStore(); };
+  return () => { stopLab(); stopLaws(); stopStore(); };
 }
 
 export function saveToFile(): void {
@@ -76,13 +82,13 @@ export function saveToFile(): void {
 }
 
 export async function openFile(file: File): Promise<void> {
-  const { notify, edit } = useStore.getState();
+  const { notify } = useStore.getState();
   if (file.size > MAX_FILE) return notify('That file is too large to be a project.');
   const result = read(await file.text());
   if (!result.ok) return notify(`Could not open ${file.name}. ${result.reason}`);
   useStore.getState().catalogChanged();
-  edit(() => result.project.circles[0]!);
+  useStore.setState({circle: result.project.circles[0]!,past:[],future:[]});
   useStore.setState({ selection: null, pending: null });
   restoreLaws(result.project, true);
-  notify(`Opened ${file.name}`, true);
+  notify(`Opened ${file.name}`);
 }

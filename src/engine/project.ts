@@ -8,15 +8,20 @@ import type { DefinitionPackage, MagicCircle, Ref } from '../model/types';
 import { reactionProblem, type Reaction } from './interaction';
 import { currentRules, pinned, type Rules } from './rules';
 import { diagnostic, fromError, type Diagnostic } from './diagnostics';
-import { parseLaw } from './laws/law';
-import { lawVocabulary } from './laws/vocab';
+
+import { checkedLaw } from './laws/vocab';
 import { BOUNDS } from './geometry';
 import { connectionProblem } from './graph';
-import type { Catalog } from './registry';
+import { Catalog } from './registry';
 
 export const PROJECT_FORMAT = 'enmajutsu-project';
-export const PROJECT_VERSION = 5;
+export const PROJECT_VERSION = 6;
 
+export interface Experiment {
+  name: string; snapshot: string; seed: number; ticks: number; rate: number;
+  builtins?: DefinitionPackage; initialRate?: number; adjustments?: {tick:number;rate:number}[];
+  triggers: number[]; checkpoints: number[]; history: string; result: string;
+}
 export interface Project {
   format: typeof PROJECT_FORMAT;
   version: number;
@@ -33,7 +38,7 @@ export interface Project {
   /** Built-in behaviour as it was when saved, so later releases of the app cannot change it. */
   rules: Rules;
   // Experiments and discoveries gain schemas with their stages.
-  experiments: never[];
+  experiments: Experiment[];
   discoveries: never[];
 }
 
@@ -48,6 +53,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   3: (d) => d,
   // Version 5 allows authored interactions and pins them. Older files have none.
   4: (d) => d,
+  5: (d) => d,
 };
 
 function withScopeAndUnit(definitions: Record<string, unknown>): Record<string, unknown> {
@@ -118,7 +124,7 @@ const project = object({
   uses: object({ domains: list(ref), properties: list(ref), operations: list(ref), runes: list(ref) }),
   definitions: definitionPackage,
   circles: list(circle),
-  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), rules: object({ laws: list(text), reactions: list(reaction), properties: list(ref) }, { interactions: list(ref) }), experiments: none, discoveries: none,
+  world: object({}, { profile: text }), laws: list(object({ text, on: bool })), rules: object({ laws: list(text), reactions: list(reaction), properties: list(ref) }, { interactions: list(ref) }), experiments: list(object({ name: text, snapshot: text, seed: num, ticks: num, rate: num, triggers: list(num), checkpoints: list(num), history: text, result: text },{builtins:definitionPackage,initialRate:num,adjustments:list(object({tick:num,rate:num}))})), discoveries: none,
 });
 
 const unique = (items: readonly { id: string }[], where: string) => {
@@ -184,6 +190,21 @@ export function loadProjectDetailed(source: string, catalog: Catalog): DetailedR
     const data = migrate(JSON.parse(source));
     project(data, '');
     const p = data as unknown as Project;
+    for (const e of p.experiments) {
+      if ((e.initialRate??1)<0 || (e.initialRate??1)>10 || (e.adjustments?.length??0)>128 ||
+          e.adjustments?.some(a=>!Number.isInteger(a.tick)||a.tick<0||a.tick>e.ticks||a.rate<0||a.rate>10) ||
+          ![e.seed,e.ticks,...e.triggers,...e.checkpoints].every(Number.isSafeInteger) ||
+          e.seed < 0 || e.seed > 4294967295 || e.ticks < 1 || e.ticks > 3600 ||
+          e.rate < 0 || e.rate > 10 || e.triggers.length > 128 ||
+          [...e.triggers,...e.checkpoints].some(t => t < 0 || t > e.ticks))
+        fail('experiments', 'Invalid experiment settings');
+      const snapshot = JSON.parse(e.snapshot);
+      if (!Array.isArray(snapshot.experiments) || snapshot.experiments.length || snapshot.circles?.length !== 1)
+        fail('experiments', 'Expected a single circle snapshot');
+      const checked = loadProjectDetailed(e.snapshot, e.builtins ? new Catalog([e.builtins]) : catalog.fork());
+      if (!checked.ok) fail('experiments', checked.reason);
+      if (!Array.isArray(JSON.parse(e.history))) fail('experiments','Invalid event history');
+    }
     const scratch = catalog.fork();
     scratch.load(p.definitions);
     for (const kind of ['domains', 'properties', 'operations', 'runes'] as const) {
@@ -191,10 +212,10 @@ export function loadProjectDetailed(source: string, catalog: Catalog): DetailedR
     }
     for (const u of p.rules.properties) if (!scratch.properties.get(u.id, u.version)) fail('rules', `needs property ${u.id}@${u.version}, which is not available`);
     for (const u of p.rules.interactions ?? []) if (!scratch.interactions.get(u.id, u.version)) fail('rules', `needs interaction ${u.id}@${u.version}, which is not available`);
-    const vocab = lawVocabulary(scratch, p.rules.properties);
-    p.rules.laws.forEach((t) => parseLaw(t, vocab));
+
+    p.rules.laws.forEach((t) => checkedLaw(t,scratch,p.rules.properties));
     // A half-written law may be saved switched off; an enabled one must parse.
-    p.laws.forEach((l) => { if (l.on) parseLaw(l.text, vocab); });
+    p.laws.forEach((l) => { if (l.on) checkedLaw(l.text,scratch,p.rules.properties); });
     p.circles.forEach((c) => checkCircle(c, scratch));
     catalog.load(p.definitions);
     return { ok: true, project: p, diagnostics: [] };

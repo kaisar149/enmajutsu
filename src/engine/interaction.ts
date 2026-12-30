@@ -23,6 +23,7 @@ export interface Reaction {
   laws?: string[];
   /** Published operations run, in this order, before `steps`. */
   operations?: Ref[];
+  phase?: 'arrival' | 'release';
   onFail?: 'pass' | 'dissipate';
   /** On a second write of a value: refuse the whole interaction, or give up only that write. */
   onConflict?: 'reject' | 'yield';

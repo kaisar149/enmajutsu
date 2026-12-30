@@ -9,7 +9,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     viewport: { width: 1280, height: 820 },
-    launchOptions: existsSync(local) ? { executablePath: local } : {},
+    launchOptions: process.env.PW_EDGE ? { channel: 'msedge' } : existsSync(local) ? { executablePath: local } : {},
   },
   webServer: { command: 'npm run build && npm run preview -- --port 4173', url: 'http://localhost:4173', reuseExistingServer: false },
 });

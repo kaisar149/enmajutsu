@@ -26,7 +26,7 @@ function renamed<T extends DraftOperation>(o: T, from: string, to: string): T {
   };
 }
 
-export interface Choice { source: string; label: string; sample: number }
+export interface Choice { target?: Writable; source: string; label: string; sample: number }
 
 /** Inputs, values, conditions, outputs and costs: the program both editors author. */
 export function ProgramBody<T extends DraftOperation>({ o, change, choices, sample, setSample, values }: {
@@ -47,7 +47,8 @@ export function ProgramBody<T extends DraftOperation>({ o, change, choices, samp
     for (let i = 0; [...o.inputs, ...o.values].some((x) => x.name === name); i++) name = `${base}_${'abcdefghijklmnop'[i] ?? 'z'}`;
     return name;
   };
-  const free = WRITABLE.find((t) => !o.outputs.some((w) => w.target === t));
+  const targets = [...WRITABLE,...choices.flatMap(c=>c.target?[c.target]:[])];
+  const free = targets.find((t) => !o.outputs.some((w) => w.target === t));
 
   return (
     <>
@@ -93,7 +94,7 @@ export function ProgramBody<T extends DraftOperation>({ o, change, choices, samp
       {o.outputs.map((w, i) => (
         <div key={i} className="stack">
           <div className="row">
-            <label className="row">Writes<select aria-label={`Output ${i + 1} writes`} value={w.target} onChange={(e) => set({ outputs: at(o.outputs, i, { target: e.target.value as Writable }) })}>{WRITABLE.map((t) => <option key={t}>{t}</option>)}</select></label>
+            <label className="row">Writes<select aria-label={`Output ${i + 1} writes`} value={w.target} onChange={(e) => set({ outputs: at(o.outputs, i, { target: e.target.value as Writable }) })}>{targets.map((t) => <option key={t}>{t}</option>)}</select></label>
             {drop(`Remove output ${w.target}`, { outputs: without(o.outputs, i) })}
           </div>
           {expression(`Output ${w.target}`, w.expr, (expr) => set({ outputs: at(o.outputs, i, { expr }) }))}
@@ -174,11 +175,11 @@ export function OperationEditor({ draft }: { draft: Draft }) {
   const choices: Choice[] = READABLE.map((k) => ({ source: `packet:${k}`, label: `Energy’s ${k}`, sample: SAMPLE[k] }));
   for (const r of properties.domain.properties) {
     const p = properties.fresh.find((x) => x.id === r.id && x.version === r.version) ?? catalog.properties.get(r.id, r.version);
-    if (!p || p.type !== 'number' || p.scope !== 'rune') continue;
+    if (!p || p.type !== 'number') continue;
     const mine = Object.keys(ownIds).find((k) => ownIds[k] === p.id);
     const source = mine ? `own:${mine}` : `use:${p.id}`;
     ids.set(source, p.id);
-    choices.push({ source, label: `Property: ${p.name}`, sample: p.defaultValue as number });
+    choices.push({ source, target:p.scope!=='rune' && p.id.includes('.') ? p.id as Writable : undefined, label: `Property: ${p.name}`, sample: p.defaultValue as number });
   }
 
   return (

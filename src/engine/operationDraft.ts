@@ -126,12 +126,18 @@ export function buildOperations(
       const property = propertyRef && (fresh.find((p) => p.id === propertyRef.id && p.version === propertyRef.version)
         ?? catalog.properties.get(propertyRef.id, propertyRef.version));
       if (!property) add(`${input.name} reads a property this domain no longer lists.`, 'Choose another source.');
-      else if (property.type !== 'number' || property.scope !== 'rune') add(`${property.name} cannot be read by an operation.`, 'Read a number property with rune scope.');
+      else if (property.type !== 'number') add(`${property.name} cannot be read by an operation.`, 'Read a number property with rune scope.');
       else { used.set(property.id, property); reads.set(input.source, property.id); }
     }
     if (!d.outputs.length && d.cost === undefined && d.stabilityCost === undefined) add('The operation changes nothing.', 'Add an output or a cost.');
     if (new Set(d.outputs.map((w) => w.target)).size !== d.outputs.length) add('Two outputs write the same value.', 'Keep one of them.');
-    if (d.outputs.some((w) => !(WRITABLE as readonly string[]).includes(w.target))) add('An output writes an unknown value.', 'Choose a packet value.');
+    for (const {target} of d.outputs) {
+      if ((WRITABLE as readonly string[]).includes(target)) continue;
+      const ref = domain.properties.find(r=>r.id===target);
+      const p = ref && (fresh.find(x=>x.id===target && x.version===ref.version) ?? catalog.properties.get(target,ref.version));
+      if(!p || p.scope==='rune' || p.type!=='number') add('An output writes an unknown value.', 'Choose a numeric runtime property.');
+      else used.set(target,p);
+    }
     if (d.stabilityCost !== undefined && d.outputs.some((w) => w.target === 'stability')) add('Stability is both written and charged.', 'Keep the output or the stability cost.');
     if (d.conditions.some((c) => !c.reason.trim())) add('A condition has no reason.', 'Say what it means when the condition fails.');
 

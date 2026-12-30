@@ -1,10 +1,11 @@
-import { PROGRAM_LIMITS, READABLE, type Expr, type Step, type Writable } from '../../model/program';
+import { PROGRAM_LIMITS, READABLE, type Expr, type Step } from '../../model/program';
 
-export interface Effect { writes: Partial<Record<Writable, number>>; consumed: number; capped: string[]; failed: string }
+export interface Effect { writes: Record<string, number>; consumed: number; capped: string[]; failed: string }
 
 /** Atomic: a failed program returns no writes and consumes nothing. */
 export function runProgram(steps: Step[], packet: Record<(typeof READABLE)[number], number>, params: Record<string, number>): Effect {
   const vars = new Map<string, number>(Object.entries(params));
+  for(const [k,v] of Object.entries(packet)) if(k.includes('.') && typeof v==='number') vars.set(k,v);
   for (const k of READABLE) vars.set(k, packet[k]);
   const writes: Effect['writes'] = {}, capped: string[] = [];
   let consumed = 0;

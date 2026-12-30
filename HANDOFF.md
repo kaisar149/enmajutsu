@@ -1,6 +1,8 @@
 # enMajutsu handoff
 
-**Latest: roadmap 8.7.** Acceptance demonstration. See `docs/stage-8.7.md`. Next: build-prompt stage 9, Experiment Lab and causality.
+**Stage 9** Experiment Lab, version 6 projects and runtime extensions. See docs/stage-9.md for controls, tests and limitations.
+
+**Roadmap 8.7.** Acceptance demonstration. See `docs/stage-8.7.md`.
 
 **Roadmap 8.6.** Packages. See `docs/stage-8.6.md`.
 
@@ -51,6 +53,8 @@ Missing: project-file storage and migration, OR/NOT, properties beyond intensity
 
 # enMajutsu handoff
 
+**Stage 9** Experiment Lab, version 6 projects and runtime extensions. See docs/stage-9.md for controls, tests and limitations.
+
 **Latest: build-prompt stage 5 (vertical slice, v0.1).**
 - `src/state/sim.ts` steps the engine; `src/ui/useClock.ts` is the only wall-clock read. A circuit change resets the run; moving runes does not.
 - `src/render3d/Scene3D.tsx` draws releases from `energy-released` events in the log, coloured by element.
@@ -92,6 +96,8 @@ Stages here are numbered as in the build prompts; the notes below use the brief'
 ---
 
 # enMajutsu handoff
+
+**Stage 9** Experiment Lab, version 6 projects and runtime extensions. See docs/stage-9.md for controls, tests and limitations.
 
 **Stage:** Phase 1, application foundation (brief §22). **Status: complete**, milestone met: a basic circle can be created and edited.
 

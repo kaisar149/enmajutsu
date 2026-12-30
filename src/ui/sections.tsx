@@ -6,7 +6,7 @@ const EMPTY: Record<Exclude<Section, 'Circle'>, [string, string]> = {
   Laws: ['No laws yet', 'The Law Workshop is not built yet. Meanwhile, lay out the circuit your laws will act on.'],
   Lab: ['No experiments yet', 'The Experiment Lab needs the simulation, which is not built yet. Start with a circuit to test.'],
   Archive: ['No discoveries yet', 'Observations will come from experiments. Start with a circuit to experiment on.'],
-  World: ['One unsaved world', 'World profiles and saving are not built yet. Your circle is the place to work for now.'],
+  World: ['One unsaved world', 'Choose a profile under Laws. Use the Lab to inspect simulated world state.'],
 };
 
 export function EmptySection({ section, onGo }: { section: Exclude<Section, 'Circle'>; onGo: () => void }) {

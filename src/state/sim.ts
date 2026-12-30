@@ -4,8 +4,8 @@ import { compile, TICKS_PER_SECOND, type Plan } from '../engine/sim/compile';
 import { createState, step, testTrigger, type CausalRecord, type SimEvent, type SimState } from '../engine/sim/simulate';
 import { authored, pinned } from '../engine/rules';
 import { useRules } from './rules';
-import { conflicts, parseLaw } from '../engine/laws/law';
-import { lawVocabulary, ownedScopes } from '../engine/laws/vocab';
+import { conflicts } from '../engine/laws/law';
+import { checkedLaw, ownedScopes } from '../engine/laws/vocab';
 import { useLaws } from './laws';
 import { catalog, useStore } from './store';
 
@@ -16,13 +16,7 @@ export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 const planNow = (): { plan: Plan; error: string | null } => {
   try { const entries = useLaws.getState().entries.filter((e) => e.on);
     // Domain laws always hold; the person's laws add to them.
-    const rules = pinned(useRules.getState().rules, catalog);
-    const laws = [...rules.laws, ...entries.map((e) => e.text)].map((t) => parseLaw(t, lawVocabulary(catalog, rules.properties)));
-    const clash = conflicts(laws)[0];
-    if (clash) throw new Error(clash);
-    const custom = authored(rules, catalog);
-    return { plan: { ...compile(useStore.getState().circle, catalog), laws, reactions: [...rules.reactions, ...custom.reactions], operations: custom.operations, scopes: ownedScopes(catalog, rules.properties) }, error: null };
-  }
+    return { plan: makePlan(useStore.getState().circle, catalog, useRules.getState().rules, entries), error: null }; }
   catch (e) { return { plan: { nodes: [], links: [] }, error: (e as Error).message }; }
 };
 
@@ -32,7 +26,7 @@ interface Sim {
   running: boolean;
   speed: number;
   log: SimEvent[];
-  /** The most recent causal records. An inspector for them is stage 9. */
+  /** Live preview only. The Lab records its own full run. */
   records: CausalRecord[];
   error: string | null;
   play: () => void;
@@ -92,3 +86,15 @@ useLaws.subscribe(replan);
 useRules.subscribe(replan);
 
 export { TICKS_PER_SECOND };
+
+export function makePlan(circle: import('../model/types').MagicCircle, catalog: import('../engine/registry').Catalog, input: import('../engine/rules').Rules, entries: {text:string}[]): Plan {
+    const rules = pinned(input, catalog);
+    const laws = [...rules.laws, ...entries.map((e) => e.text)].map((t) => checkedLaw(t,catalog,rules.properties));
+    const clash = conflicts(laws)[0];
+    if (clash) throw new Error(clash);
+    const custom = authored(rules, catalog);
+    return { ...compile(circle, catalog), defaults:Object.fromEntries(rules.properties.flatMap(r=>{
+      const p=catalog.properties.get(r.id,r.version);
+      return p && p.scope!=='rune' && r.id.includes('.') && typeof p.defaultValue==='number'?[[r.id,Math.round(p.defaultValue*1000)]]:[];
+    })), laws, reactions: [...rules.reactions, ...custom.reactions], operations: custom.operations, scopes: ownedScopes(catalog, rules.properties) };
+  }

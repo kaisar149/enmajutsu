@@ -10,7 +10,7 @@ export type Step =
   | { write: Writable; value: Expr };
 export const READABLE = ['quantity', 'intensity', 'stability', 'temperature', 'frequency'] as const;
 export const WRITABLE = ['intensity', 'stability', 'temperature', 'frequency'] as const;
-export type Writable = (typeof WRITABLE)[number];
+export type Writable = (typeof WRITABLE)[number] | `${string}.${string}`;
 export const PROGRAM_LIMITS = { steps: 32, terms: 64, magnitude: 1e15 } as const;
 
 const ARITY: Record<string, number> = { '+': 2, '-': 2, '*': 2, '/': 2, min: 2, max: 2, '<': 2, '<=': 2, '>': 2, '>=': 2, '=': 2, if: 3, and: 2, or: 2, not: 1, abs: 1, clamp: 3 };
@@ -35,7 +35,7 @@ export function programProblem(steps: unknown, properties: readonly string[]): s
     if (typeof s.let === 'string') value = s.value;
     else if ('require' in s && typeof s.reason === 'string') value = s.require;
     else if ('consume' in s) value = s.consume;
-    else if ((WRITABLE as readonly unknown[]).includes(s.write)) value = s.value;
+    else if ((WRITABLE as readonly unknown[]).includes(s.write) || (typeof s.write === "string" && s.write.includes(".") && properties.includes(s.write))) value = s.value;
     else return at('is an unknown instruction');
     const why = check(value);
     if (why) return at(why);
